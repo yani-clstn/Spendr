@@ -6,7 +6,9 @@ import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class FinanceStore {
 
@@ -17,6 +19,8 @@ public class FinanceStore {
 
     public record BudgetSummary(String month, double budget, double spent,
                                 double remaining, boolean overspent) {}
+
+    public record CategorySummary(String category, double total, double sharePercent) {}
 
     public String validateExpense(Expense e) {
         if (e == null) return "Invalid request body.";
@@ -136,5 +140,66 @@ public class FinanceStore {
 
         double remaining = budgetAmount - spentAmount;
         return new BudgetSummary(month, budgetAmount, spentAmount, remaining, remaining < 0);
+    }
+
+    public Map<LocalDate, Double> getDailyTotals(String month) throws SQLException {
+        String sql = "SELECT expense_date, COALESCE(SUM(amount), 0) AS day_total "
+                + "FROM expenses WHERE substr(expense_date, 1, 7) = ? "
+                + "GROUP BY expense_date";
+        Map<LocalDate, Double> map = new HashMap<>();
+        try (Connection con = Database.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, month);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    LocalDate date = LocalDate.parse(rs.getString("expense_date"));
+                    map.put(date, rs.getDouble("day_total"));
+                }
+            }
+        }
+        return map;
+    }
+
+    public List<CategorySummary> getCategoryBreakdown(String month) throws SQLException {
+        List<String> categories = List.of(
+                "Food", "Transportation", "School", "Shopping", "Entertainment", "Others"
+        );
+
+        Map<String, Double> totalsByCategory = new HashMap<>();
+        for (String cat : categories) {
+            totalsByCategory.put(cat, 0.0);
+        }
+
+        String sql = "SELECT category, COALESCE(SUM(amount), 0) AS cat_total "
+                + "FROM expenses WHERE substr(expense_date, 1, 7) = ? "
+                + "GROUP BY category";
+
+        double monthTotal = 0.0;
+        try (Connection con = Database.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, month);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String cat = rs.getString("category");
+                    double catTotal = rs.getDouble("cat_total");
+                    monthTotal += catTotal;
+                    if (totalsByCategory.containsKey(cat)) {
+                        totalsByCategory.put(cat, catTotal);
+                    } else {
+                        totalsByCategory.put("Others", totalsByCategory.get("Others") + catTotal);
+                    }
+                }
+            }
+        }
+
+        List<CategorySummary> result = new ArrayList<>();
+        for (String cat : categories) {
+            double total = totalsByCategory.getOrDefault(cat, 0.0);
+            double share = (monthTotal > 0) ? (total / monthTotal) * 100.0 : 0.0;
+            double roundedTotal = Math.round(total * 100.0) / 100.0;
+            double roundedShare = Math.round(share * 10.0) / 10.0;
+            result.add(new CategorySummary(cat, roundedTotal, roundedShare));
+        }
+        return result;
     }
 }

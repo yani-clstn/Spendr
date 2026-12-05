@@ -1,5 +1,6 @@
 import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Map;
 
@@ -8,6 +9,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Database.init();
         FinanceStore store = new FinanceStore();
+        BudgetCoach coach = new BudgetCoach();
 
         Javalin app = Javalin.create(config -> {
             config.staticFiles.add("/public", Location.CLASSPATH);
@@ -64,6 +66,34 @@ public class Main {
                 return;
             }
             ctx.json(store.upsertBudget(b.month(), b.amount()));
+        });
+
+        app.get("/api/dashboard", ctx -> {
+            String month = ctx.queryParam("month");
+            if (month == null || month.isBlank()) {
+                month = YearMonth.now().toString();
+            }
+            if (!store.isValidMonth(month)) {
+                ctx.status(400).json(Map.of("error", "Invalid month. Use YYYY-MM."));
+                return;
+            }
+
+            FinanceStore.BudgetSummary summary = store.getBudgetSummary(month);
+            Map<LocalDate, Double> dailyTotals = store.getDailyTotals(month);
+            BudgetCoach.CoachResult coachResult = coach.analyze(
+                    month,
+                    summary.budget(),
+                    summary.spent(),
+                    dailyTotals,
+                    LocalDate.now()
+            );
+
+            ctx.json(Map.of(
+                    "totalAllTime", store.getTotalSpent(),
+                    "budgetSummary", summary,
+                    "coach", coachResult,
+                    "categoryBreakdown", store.getCategoryBreakdown(month)
+            ));
         });
     }
 }

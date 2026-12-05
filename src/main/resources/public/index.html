@@ -13,7 +13,12 @@
           --card: #FFFFFF;
           --border: #C9E1FF;
           --danger: #B42318;
-          --warning: #B54708;
+          --ok-bg: #ECFDF3;
+          --ok-fg: #067647;
+          --warn-bg: #FFFAEB;
+          --warn-fg: #B54708;
+          --bad-bg: #FEF3F2;
+          --bad-fg: #B42318;
         }
 
         * { box-sizing: border-box; }
@@ -27,7 +32,7 @@
         }
 
         .container {
-          max-width: 880px;
+          max-width: 920px;
           margin: 0 auto;
           display: grid;
           gap: 20px;
@@ -45,7 +50,7 @@
 
         .grid-2 {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
           gap: 20px;
         }
 
@@ -112,6 +117,52 @@
           font-size: 0.9rem;
           font-weight: 600;
           min-height: 1.2em;
+        }
+
+        .coach-grid {
+          display: grid;
+          gap: 12px;
+          margin-top: 12px;
+        }
+
+        .coach-item {
+          border: 1px solid #E5F0FF;
+          background: #F9FCFF;
+          border-radius: 10px;
+          padding: 12px 14px;
+        }
+
+        .badge {
+          display: inline-block;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          margin-left: 6px;
+        }
+
+        .badge-GREEN { background: var(--ok-bg); color: var(--ok-fg); }
+        .badge-YELLOW { background: var(--warn-bg); color: var(--warn-fg); }
+        .badge-RED { background: var(--bad-bg); color: var(--bad-fg); }
+        .badge-NO_BUDGET { background: #E5F0FF; color: var(--navy); }
+
+        .cat-list {
+          display: grid;
+          gap: 12px;
+          margin-top: 12px;
+        }
+
+        .cat-row-top {
+          display: flex;
+          justify-content: space-between;
+          font-size: 0.92rem;
+          font-weight: 600;
+        }
+
+        .cat-meta {
+          color: #36537E;
+          font-weight: 500;
+          font-variant-numeric: tabular-nums;
         }
 
         .budget-form {
@@ -213,18 +264,17 @@
 <div class="container">
     <header>
         <h1>Spendr</h1>
-        <p>Student Expense Tracker · Amounts in NTD</p>
+        <p>Student Expense Tracker &amp; Smart Budget Coach · Amounts in NTD</p>
     </header>
 
     <div class="grid-2">
         <section class="card">
             <div class="stat-label">All-Time Total Spending</div>
             <div class="total-value" id="totalDisplay">NT$ 0</div>
-        </section>
 
-        <section class="card">
+            <hr style="border: none; border-top: 1px solid #E5F0FF; margin: 16px 0;" />
+
             <div class="stat-label">Monthly Budget &amp; Progress</div>
-
             <form id="budgetForm" class="budget-form">
                 <label>
                     Month
@@ -258,6 +308,34 @@
             <div class="status-note" id="budgetStatus">No monthly budget set yet.</div>
             <div class="error" id="budgetError"></div>
         </section>
+
+        <section class="card">
+            <div class="stat-label">Smart Budget Coach</div>
+            <h2 style="margin: 4px 0 0; font-size: 1.15rem;">Guidance for Selected Month</h2>
+
+            <div class="coach-grid">
+                <div class="coach-item">
+                    <div class="stat-label">Safe-to-Spend Daily Allowance</div>
+                    <div class="mini-stat-val" id="safeDailyVal">NT$ 0 / day</div>
+                    <div class="status-note" id="daysLeftNote" style="font-weight: 400; color: #36537E;"></div>
+                </div>
+
+                <div class="coach-item">
+                    <div class="stat-label">
+                        Month-End Forecast
+                        <span class="badge badge-NO_BUDGET" id="forecastBadge">NO BUDGET</span>
+                    </div>
+                    <div class="mini-stat-val" id="forecastVal">NT$ 0</div>
+                    <div class="status-note" id="forecastNote" style="font-weight: 400;"></div>
+                </div>
+
+                <div class="coach-item">
+                    <div class="stat-label">No-Spend Streak</div>
+                    <div class="mini-stat-val" id="streakVal">0 days</div>
+                    <div class="status-note" id="streakNote" style="font-weight: 400; color: #36537E;"></div>
+                </div>
+            </div>
+        </section>
     </div>
 
     <section class="card">
@@ -289,6 +367,11 @@
             <button type="submit">Add Expense</button>
         </form>
         <div class="error" id="formError"></div>
+    </section>
+
+    <section class="card">
+        <h2 style="margin-top: 0; font-size: 1.15rem;">Spending by Category</h2>
+        <div class="cat-list" id="categoryList"></div>
     </section>
 
     <section class="card">
@@ -335,6 +418,16 @@
     const budgetStatus = document.getElementById("budgetStatus");
     const budgetError = document.getElementById("budgetError");
 
+    const safeDailyVal = document.getElementById("safeDailyVal");
+    const daysLeftNote = document.getElementById("daysLeftNote");
+    const forecastBadge = document.getElementById("forecastBadge");
+    const forecastVal = document.getElementById("forecastVal");
+    const forecastNote = document.getElementById("forecastNote");
+    const streakVal = document.getElementById("streakVal");
+    const streakNote = document.getElementById("streakNote");
+
+    const categoryList = document.getElementById("categoryList");
+
     const expenseForm = document.getElementById("expenseForm");
     const formError = document.getElementById("formError");
     const filterCategory = document.getElementById("filterCategory");
@@ -351,34 +444,65 @@
       });
     }
 
-    async function loadTotal() {
-      const res = await fetch("/api/total");
-      const data = await res.json();
-      totalDisplay.textContent = formatNTD(data.total);
+    function renderCategories(categories) {
+      categoryList.textContent = "";
+      if (!Array.isArray(categories) || categories.length === 0) return;
+
+      for (const item of categories) {
+        const wrap = document.createElement("div");
+
+        const top = document.createElement("div");
+        top.className = "cat-row-top";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = item.category;
+
+        const metaSpan = document.createElement("span");
+        metaSpan.className = "cat-meta";
+        metaSpan.textContent = `${formatNTD(item.total)} (${item.sharePercent}%)`;
+
+        top.append(nameSpan, metaSpan);
+
+        const track = document.createElement("div");
+        track.className = "progress-track";
+
+        const fill = document.createElement("div");
+        fill.className = "progress-fill";
+        fill.style.width = `${Math.min(100, Math.max(0, item.sharePercent))}%`;
+
+        track.appendChild(fill);
+        wrap.append(top, track);
+        categoryList.appendChild(wrap);
+      }
     }
 
-    async function loadBudget() {
+    async function loadDashboard() {
       const month = budgetMonthInput.value;
       if (!month) return;
 
-      const res = await fetch(`/api/budget?month=${encodeURIComponent(month)}`);
+      const res = await fetch(`/api/dashboard?month=${encodeURIComponent(month)}`);
       const data = await res.json();
       if (!res.ok) return;
 
-      budgetVal.textContent = formatNTD(data.budget);
-      monthSpentVal.textContent = formatNTD(data.spent);
-      remainingVal.textContent = formatNTD(data.remaining);
-      remainingVal.classList.toggle("over", Boolean(data.overspent));
+      totalDisplay.textContent = formatNTD(data.totalAllTime);
 
-      if (data.budget > 0) {
-        budgetAmountInput.value = data.budget;
-        const pct = Math.max(0, (data.spent / data.budget) * 100);
+      const b = data.budgetSummary;
+      budgetVal.textContent = formatNTD(b.budget);
+      monthSpentVal.textContent = formatNTD(b.spent);
+      remainingVal.textContent = formatNTD(b.remaining);
+      remainingVal.classList.toggle("over", Boolean(b.overspent));
+
+      if (b.budget > 0) {
+        if (!budgetAmountInput.value) {
+          budgetAmountInput.value = b.budget;
+        }
+        const pct = Math.max(0, (b.spent / b.budget) * 100);
         budgetBar.style.width = `${Math.min(100, pct)}%`;
-        budgetBar.classList.toggle("over", Boolean(data.overspent));
+        budgetBar.classList.toggle("over", Boolean(b.overspent));
 
-        if (data.overspent) {
+        if (b.overspent) {
           budgetStatus.className = "status-note over";
-          budgetStatus.textContent = `Overspent by ${formatNTD(Math.abs(data.remaining))} (${pct.toFixed(0)}% used)`;
+          budgetStatus.textContent = `Overspent by ${formatNTD(Math.abs(b.remaining))} (${pct.toFixed(0)}% used)`;
         } else {
           budgetStatus.className = "status-note";
           budgetStatus.textContent = `${pct.toFixed(0)}% of monthly budget used`;
@@ -389,6 +513,38 @@
         budgetStatus.className = "status-note";
         budgetStatus.textContent = "No monthly budget set for this month yet.";
       }
+
+      const c = data.coach;
+      safeDailyVal.textContent = `${formatNTD(c.safeToSpendDaily)} / day`;
+      daysLeftNote.textContent = `${c.daysRemaining} day(s) remaining · ${c.daysElapsed}/${c.daysInMonth} days elapsed`;
+
+      forecastVal.textContent = formatNTD(c.projectedMonthEnd);
+      forecastBadge.textContent = c.forecastStatus;
+      forecastBadge.className = `badge badge-${c.forecastStatus}`;
+
+      if (c.forecastStatus === "RED") {
+        forecastNote.className = "status-note over";
+        forecastNote.textContent = `Projected to exceed budget by ${formatNTD(c.projectedOverspend)}`;
+      } else if (c.forecastStatus === "YELLOW") {
+        forecastNote.className = "status-note";
+        forecastNote.style.color = "var(--warn-fg)";
+        forecastNote.textContent = "Approaching your budget limit (90%–100% projected)";
+      } else if (c.forecastStatus === "GREEN") {
+        forecastNote.className = "status-note";
+        forecastNote.style.color = "var(--ok-fg)";
+        forecastNote.textContent = "On track—projected under 90% of budget";
+      } else {
+        forecastNote.className = "status-note";
+        forecastNote.style.color = "#36537E";
+        forecastNote.textContent = "Set a monthly budget to see forecast status";
+      }
+
+      streakVal.textContent = `${c.noSpendStreakDays} ${c.noSpendStreakDays === 1 ? "day" : "days"}`;
+      streakNote.textContent = c.noSpendStreakDays > 0
+        ? "Consecutive zero-spend days up to reference date"
+        : "No active zero-spend streak yet";
+
+      renderCategories(data.categoryBreakdown);
     }
 
     async function loadExpenses() {
@@ -440,7 +596,7 @@
 
     async function deleteExpense(id) {
       await fetch(`/api/expenses/${id}`, { method: "DELETE" });
-      await Promise.all([loadTotal(), loadBudget(), loadExpenses()]);
+      await Promise.all([loadDashboard(), loadExpenses()]);
     }
 
     budgetForm.addEventListener("submit", async (e) => {
@@ -464,10 +620,13 @@
         return;
       }
 
-      await loadBudget();
+      await loadDashboard();
     });
 
-    budgetMonthInput.addEventListener("change", loadBudget);
+    budgetMonthInput.addEventListener("change", () => {
+      budgetAmountInput.value = "";
+      loadDashboard();
+    });
 
     expenseForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -494,13 +653,12 @@
 
       document.getElementById("description").value = "";
       document.getElementById("amount").value = "";
-      await Promise.all([loadTotal(), loadBudget(), loadExpenses()]);
+      await Promise.all([loadDashboard(), loadExpenses()]);
     });
 
     filterCategory.addEventListener("change", loadExpenses);
 
-    loadTotal();
-    loadBudget();
+    loadDashboard();
     loadExpenses();
 </script>
 </body>
