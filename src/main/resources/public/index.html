@@ -1,12 +1,507 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"><title>Spendr</title></head>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Student Expense Tracker (NTD)</title>
+    <style>
+        :root {
+          --navy: #0B2A5B;
+          --ocean: #1E6FD9;
+          --sky: #8EC5FF;
+          --bg: #F4F9FF;
+          --card: #FFFFFF;
+          --border: #C9E1FF;
+          --danger: #B42318;
+          --warning: #B54708;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+          margin: 0;
+          font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+          background: var(--bg);
+          color: var(--navy);
+          padding: 24px;
+        }
+
+        .container {
+          max-width: 880px;
+          margin: 0 auto;
+          display: grid;
+          gap: 20px;
+        }
+
+        header h1 {
+          margin: 0 0 4px;
+          font-size: 1.75rem;
+        }
+
+        header p {
+          margin: 0;
+          color: #36537E;
+        }
+
+        .grid-2 {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 20px;
+        }
+
+        .card {
+          background: var(--card);
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          padding: 18px 20px;
+          box-shadow: 0 2px 8px rgba(11, 42, 91, 0.05);
+        }
+
+        .stat-label {
+          font-size: 0.85rem;
+          color: #36537E;
+          font-weight: 600;
+        }
+
+        .total-value {
+          font-size: 1.85rem;
+          font-weight: 700;
+          color: var(--ocean);
+          margin-top: 4px;
+        }
+
+        .budget-stats {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 12px;
+          margin: 14px 0;
+        }
+
+        .mini-stat-val {
+          font-size: 1.1rem;
+          font-weight: 700;
+          margin-top: 2px;
+        }
+
+        .over {
+          color: var(--danger);
+        }
+
+        .progress-track {
+          width: 100%;
+          height: 12px;
+          background: #E5F0FF;
+          border-radius: 999px;
+          overflow: hidden;
+          margin-top: 8px;
+        }
+
+        .progress-fill {
+          height: 100%;
+          width: 0%;
+          background: var(--ocean);
+          transition: width 0.25s ease;
+        }
+
+        .progress-fill.over {
+          background: var(--danger);
+        }
+
+        .status-note {
+          margin-top: 8px;
+          font-size: 0.9rem;
+          font-weight: 600;
+          min-height: 1.2em;
+        }
+
+        .budget-form {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+          align-items: end;
+          margin-top: 12px;
+        }
+
+        form.expense-form {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+          gap: 12px;
+          align-items: end;
+        }
+
+        label {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          font-size: 0.875rem;
+          font-weight: 600;
+        }
+
+        input, select, button {
+          padding: 9px 11px;
+          border-radius: 8px;
+          border: 1px solid var(--border);
+          font-size: 0.95rem;
+          color: var(--navy);
+          background: #FFFFFF;
+        }
+
+        button {
+          background: var(--ocean);
+          color: #FFFFFF;
+          border: none;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        button:hover {
+          background: #1558B0;
+        }
+
+        button.delete-btn {
+          background: transparent;
+          color: var(--danger);
+          border: 1px solid #F2C4C0;
+          padding: 5px 10px;
+          font-size: 0.85rem;
+        }
+
+        button.delete-btn:hover {
+          background: #FEF3F2;
+        }
+
+        .error {
+          color: var(--danger);
+          font-size: 0.9rem;
+          margin-top: 10px;
+          min-height: 1.2em;
+        }
+
+        .toolbar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 12px;
+          flex-wrap: wrap;
+        }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+
+        th, td {
+          text-align: left;
+          padding: 10px 8px;
+          border-bottom: 1px solid #E5F0FF;
+          font-size: 0.92rem;
+        }
+
+        th {
+          background: #EAF3FF;
+          font-weight: 700;
+        }
+
+        .num {
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
 <body>
-<h1>Spendr is running!</h1>
-<p id="status">Checking server...</p>
+<div class="container">
+    <header>
+        <h1>Spendr</h1>
+        <p>Student Expense Tracker · Amounts in NTD</p>
+    </header>
+
+    <div class="grid-2">
+        <section class="card">
+            <div class="stat-label">All-Time Total Spending</div>
+            <div class="total-value" id="totalDisplay">NT$ 0</div>
+        </section>
+
+        <section class="card">
+            <div class="stat-label">Monthly Budget &amp; Progress</div>
+
+            <form id="budgetForm" class="budget-form">
+                <label>
+                    Month
+                    <input type="month" id="budgetMonth" required />
+                </label>
+                <label>
+                    Budget (NTD)
+                    <input type="number" id="budgetAmount" step="0.01" min="0.01" placeholder="e.g., 8000" required />
+                </label>
+                <button type="submit">Save Budget</button>
+            </form>
+
+            <div class="budget-stats">
+                <div>
+                    <div class="stat-label">Budget</div>
+                    <div class="mini-stat-val" id="budgetVal">NT$ 0</div>
+                </div>
+                <div>
+                    <div class="stat-label">Month Spent</div>
+                    <div class="mini-stat-val" id="monthSpentVal">NT$ 0</div>
+                </div>
+                <div>
+                    <div class="stat-label">Remaining</div>
+                    <div class="mini-stat-val" id="remainingVal">NT$ 0</div>
+                </div>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill" id="budgetBar"></div>
+            </div>
+            <div class="status-note" id="budgetStatus">No monthly budget set yet.</div>
+            <div class="error" id="budgetError"></div>
+        </section>
+    </div>
+
+    <section class="card">
+        <h2 style="margin-top: 0; font-size: 1.15rem;">Add Expense</h2>
+        <form id="expenseForm" class="expense-form">
+            <label>
+                Date
+                <input type="date" id="expenseDate" required />
+            </label>
+            <label>
+                Category
+                <select id="category" required>
+                    <option value="Food">Food</option>
+                    <option value="Transportation">Transportation</option>
+                    <option value="School">School</option>
+                    <option value="Shopping">Shopping</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Others">Others</option>
+                </select>
+            </label>
+            <label>
+                Description
+                <input type="text" id="description" placeholder="e.g., Milk tea or MRT" required />
+            </label>
+            <label>
+                Amount (NTD)
+                <input type="number" id="amount" step="0.01" min="0.01" placeholder="0" required />
+            </label>
+            <button type="submit">Add Expense</button>
+        </form>
+        <div class="error" id="formError"></div>
+    </section>
+
+    <section class="card">
+        <div class="toolbar">
+            <h2 style="margin: 0; font-size: 1.15rem;">Expense History</h2>
+            <label style="flex-direction: row; align-items: center; gap: 8px;">
+                Filter:
+                <select id="filterCategory">
+                    <option value="">All Categories</option>
+                    <option value="Food">Food</option>
+                    <option value="Transportation">Transportation</option>
+                    <option value="School">School</option>
+                    <option value="Shopping">Shopping</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Others">Others</option>
+                </select>
+            </label>
+        </div>
+
+        <table>
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th class="num">Amount (NTD)</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+        </table>
+    </section>
+</div>
+
 <script>
-    fetch("/api/health").then(r => r.json())
-      .then(d => document.getElementById("status").textContent = "Server: " + d.status);
+    const totalDisplay = document.getElementById("totalDisplay");
+    const budgetForm = document.getElementById("budgetForm");
+    const budgetMonthInput = document.getElementById("budgetMonth");
+    const budgetAmountInput = document.getElementById("budgetAmount");
+    const budgetVal = document.getElementById("budgetVal");
+    const monthSpentVal = document.getElementById("monthSpentVal");
+    const remainingVal = document.getElementById("remainingVal");
+    const budgetBar = document.getElementById("budgetBar");
+    const budgetStatus = document.getElementById("budgetStatus");
+    const budgetError = document.getElementById("budgetError");
+
+    const expenseForm = document.getElementById("expenseForm");
+    const formError = document.getElementById("formError");
+    const filterCategory = document.getElementById("filterCategory");
+    const historyBody = document.getElementById("historyBody");
+
+    const today = new Date();
+    document.getElementById("expenseDate").valueAsDate = today;
+    budgetMonthInput.value = today.toISOString().slice(0, 7);
+
+    function formatNTD(value) {
+      return "NT$ " + Number(value || 0).toLocaleString("en-US", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      });
+    }
+
+    async function loadTotal() {
+      const res = await fetch("/api/total");
+      const data = await res.json();
+      totalDisplay.textContent = formatNTD(data.total);
+    }
+
+    async function loadBudget() {
+      const month = budgetMonthInput.value;
+      if (!month) return;
+
+      const res = await fetch(`/api/budget?month=${encodeURIComponent(month)}`);
+      const data = await res.json();
+      if (!res.ok) return;
+
+      budgetVal.textContent = formatNTD(data.budget);
+      monthSpentVal.textContent = formatNTD(data.spent);
+      remainingVal.textContent = formatNTD(data.remaining);
+      remainingVal.classList.toggle("over", Boolean(data.overspent));
+
+      if (data.budget > 0) {
+        budgetAmountInput.value = data.budget;
+        const pct = Math.max(0, (data.spent / data.budget) * 100);
+        budgetBar.style.width = `${Math.min(100, pct)}%`;
+        budgetBar.classList.toggle("over", Boolean(data.overspent));
+
+        if (data.overspent) {
+          budgetStatus.className = "status-note over";
+          budgetStatus.textContent = `Overspent by ${formatNTD(Math.abs(data.remaining))} (${pct.toFixed(0)}% used)`;
+        } else {
+          budgetStatus.className = "status-note";
+          budgetStatus.textContent = `${pct.toFixed(0)}% of monthly budget used`;
+        }
+      } else {
+        budgetBar.style.width = "0%";
+        budgetBar.classList.remove("over");
+        budgetStatus.className = "status-note";
+        budgetStatus.textContent = "No monthly budget set for this month yet.";
+      }
+    }
+
+    async function loadExpenses() {
+      const cat = filterCategory.value;
+      const url = cat ? `/api/expenses?category=${encodeURIComponent(cat)}` : "/api/expenses";
+      const res = await fetch(url);
+      const rows = await res.json();
+
+      historyBody.textContent = "";
+      if (rows.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.textContent = "No expenses recorded yet.";
+        tr.appendChild(td);
+        historyBody.appendChild(tr);
+        return;
+      }
+
+      for (const item of rows) {
+        const tr = document.createElement("tr");
+
+        const tdDate = document.createElement("td");
+        tdDate.textContent = item.expenseDate;
+
+        const tdCat = document.createElement("td");
+        tdCat.textContent = item.category;
+
+        const tdDesc = document.createElement("td");
+        tdDesc.textContent = item.description;
+
+        const tdAmt = document.createElement("td");
+        tdAmt.className = "num";
+        tdAmt.textContent = formatNTD(item.amount);
+
+        const tdAction = document.createElement("td");
+        tdAction.className = "num";
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "delete-btn";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteExpense(item.id));
+        tdAction.appendChild(delBtn);
+
+        tr.append(tdDate, tdCat, tdDesc, tdAmt, tdAction);
+        historyBody.appendChild(tr);
+      }
+    }
+
+    async function deleteExpense(id) {
+      await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+      await Promise.all([loadTotal(), loadBudget(), loadExpenses()]);
+    }
+
+    budgetForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      budgetError.textContent = "";
+
+      const payload = {
+        month: budgetMonthInput.value,
+        amount: parseFloat(budgetAmountInput.value)
+      };
+
+      const res = await fetch("/api/budget", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        budgetError.textContent = data.error || "Could not save budget.";
+        return;
+      }
+
+      await loadBudget();
+    });
+
+    budgetMonthInput.addEventListener("change", loadBudget);
+
+    expenseForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      formError.textContent = "";
+
+      const payload = {
+        expenseDate: document.getElementById("expenseDate").value,
+        category: document.getElementById("category").value,
+        description: document.getElementById("description").value.trim(),
+        amount: parseFloat(document.getElementById("amount").value)
+      };
+
+      const res = await fetch("/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        formError.textContent = data.error || "Could not save expense.";
+        return;
+      }
+
+      document.getElementById("description").value = "";
+      document.getElementById("amount").value = "";
+      await Promise.all([loadTotal(), loadBudget(), loadExpenses()]);
+    });
+
+    filterCategory.addEventListener("change", loadExpenses);
+
+    loadTotal();
+    loadBudget();
+    loadExpenses();
 </script>
 </body>
 </html>

@@ -1,29 +1,69 @@
 import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
-import java.sql.*;
+import java.time.YearMonth;
 import java.util.Map;
 
 public class Main {
+
     public static void main(String[] args) throws Exception {
-        createDatabase();
+        Database.init();
+        FinanceStore store = new FinanceStore();
 
         Javalin app = Javalin.create(config -> {
             config.staticFiles.add("/public", Location.CLASSPATH);
         }).start(7070);
 
         app.get("/api/health", ctx -> ctx.json(Map.of("status", "ok")));
-    }
 
-    private static void createDatabase() throws SQLException {
-        try (Connection con = DriverManager.getConnection("jdbc:sqlite:expenses.db");
-             Statement st = con.createStatement()) {
-            st.execute("CREATE TABLE IF NOT EXISTS expenses ("
-                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                    + "expense_date TEXT NOT NULL,"
-                    + "category TEXT NOT NULL,"
-                    + "description TEXT NOT NULL,"
-                    + "amount REAL NOT NULL)");
-            System.out.println("Database ready.");
-        }
+        app.post("/api/expenses", ctx -> {
+            FinanceStore.Expense e = ctx.bodyAsClass(FinanceStore.Expense.class);
+            String error = store.validateExpense(e);
+            if (error != null) {
+                ctx.status(400).json(Map.of("error", error));
+                return;
+            }
+            store.addExpense(e);
+            ctx.status(201).json(Map.of("message", "Expense added"));
+        });
+
+        app.get("/api/expenses", ctx -> {
+            String category = ctx.queryParam("category");
+            ctx.json(store.listExpenses(category));
+        });
+
+        app.get("/api/total", ctx -> {
+            ctx.json(Map.of("total", store.getTotalSpent()));
+        });
+
+        app.delete("/api/expenses/{id}", ctx -> {
+            int id = Integer.parseInt(ctx.pathParam("id"));
+            store.deleteExpense(id);
+            ctx.json(Map.of("message", "Expense deleted"));
+        });
+
+        app.get("/api/budget", ctx -> {
+            String month = ctx.queryParam("month");
+            if (month == null || month.isBlank()) {
+                month = YearMonth.now().toString();
+            }
+            if (!store.isValidMonth(month)) {
+                ctx.status(400).json(Map.of("error", "Invalid month. Use YYYY-MM."));
+                return;
+            }
+            ctx.json(store.getBudgetSummary(month));
+        });
+
+        app.put("/api/budget", ctx -> {
+            FinanceStore.Budget b = ctx.bodyAsClass(FinanceStore.Budget.class);
+            if (b == null || !store.isValidMonth(b.month())) {
+                ctx.status(400).json(Map.of("error", "Invalid month. Use YYYY-MM."));
+                return;
+            }
+            if (!Double.isFinite(b.amount()) || b.amount() <= 0) {
+                ctx.status(400).json(Map.of("error", "Budget amount must be greater than 0."));
+                return;
+            }
+            ctx.json(store.upsertBudget(b.month(), b.amount()));
+        });
     }
 }
