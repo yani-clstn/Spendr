@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Spendr</title></head>
+<body>
+<h1>Spendr is running!</h1>
+<p id="status">Checking server...</p>
+<script>
+    fetch("/api/health").then(r => r.json())
+      .then(d => document.getElementById("status").textContent = "Server: " + d.status);
+</script>
+</body>
+</html>
