@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Guest Mode</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/auth.css" />
+</head>
+<body>
+<header class="topbar">
+    <a href="/login.html" class="brand">
+        <img src="/assets/Spendr.png" alt="Spendr logo" class="brand-img" />
+        <span>Spendr</span>
+    </a>
+    <nav class="nav-links">
+        <a href="/login.html">Sign In</a>
+        <a href="/signup.html">Create Account</a>
+        <a href="/index.html">Dashboard</a>
+    </nav>
+</header>
+
+<main class="auth-main">
+    <section class="promo-panel">
+        <div class="promo-card">
+            <div class="promo-actions">
+                <a href="/login.html" class="pill-btn pill-navy">&larr; Back to Sign In</a>
+                <a href="/signup.html" class="pill-btn pill-teal">Create Account &rarr;</a>
+            </div>
+
+            <div class="promo-copy">
+                <h2>Try Spendr as a guest</h2>
+                <p>Explore NTD budgeting, daily allowance coaching, and expense tracking right away without creating an account.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="form-panel">
+        <div class="form-box">
+            <div class="form-header">
+                <div class="form-title-row">
+                    <img src="/assets/Spendr.png" alt="Spendr logo" class="brand-img" />
+                    <h1>Guest Access</h1>
+                </div>
+                <p>Jump straight into the student budget dashboard for quick testing or live demos.</p>
+            </div>
+
+            <div style="display: grid; gap: 12px; margin-bottom: 18px;">
+                <div style="background: rgba(2, 48, 71, 0.72); border: 1px solid rgba(142, 202, 230, 0.32); border-radius: 8px; padding: 12px 14px; font-size: 0.9rem; color: #dff4fb;">
+                    <strong>What's included in Guest Mode:</strong>
+                    <div style="margin-top: 4px; color: #cbe8f2;">
+                        Full access to NTD expense logging, monthly budgets, category breakdowns, and Smart Budget Coach analytics.
+                    </div>
+                </div>
+            </div>
+
+            <a href="/index.html?guest=1" id="enterGuestBtn" class="submit-btn" style="display: block; text-align: center; text-decoration: none;">
+                Continue as Guest Student &rarr;
+            </a>
+
+            <div class="switch-prompt">
+                Want to save your profile? <a href="/signup.html" class="text-link">Sign Up</a> or <a href="/login.html" class="text-link">Sign In</a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <strong>Spendr</strong>
+    <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
+</footer>
+
+<script>
+    document.getElementById("enterGuestBtn").addEventListener("click", () => {
+      localStorage.removeItem("spendr_user");
+    });
+</script>
+</body>
+</html>

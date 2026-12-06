@@ -13,6 +13,14 @@ public class Database {
     public static void init() throws SQLException {
         try (Connection con = getConnection();
              Statement st = con.createStatement()) {
+            st.execute("CREATE TABLE IF NOT EXISTS users ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + "name TEXT NOT NULL,"
+                    + "email TEXT NOT NULL UNIQUE,"
+                    + "password_hash TEXT NOT NULL,"
+                    + "salt TEXT NOT NULL,"
+                    + "created_at TEXT NOT NULL)");
+
             st.execute("CREATE TABLE IF NOT EXISTS expenses ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                     + "expense_date TEXT NOT NULL,"
