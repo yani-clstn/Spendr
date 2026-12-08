@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Create Account</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/auth.css" />
+</head>
+<body>
+<header class="topbar">
+    <a href="/login.html" class="brand">
+        <img src="/assets/Spendr.png" alt="Spendr logo" class="brand-img" />
+        <span>Spendr</span>
+    </a>
+    <nav class="nav-links">
+        <a href="/guest.html">Guest Mode</a>
+        <a href="/login.html">Sign In</a>
+    </nav>
+</header>
+
+<main class="auth-main">
+    <section class="promo-panel">
+        <div class="promo-card">
+            <div class="promo-actions">
+                <a href="/guest.html" class="pill-btn pill-navy">Enter as Guest &rarr;</a>
+                <a href="/login.html" class="pill-btn pill-teal">Sign In &rarr;</a>
+            </div>
+
+            <div class="promo-copy">
+                <h2>Start budgeting smarter.</h2>
+                <p>Set up your student wallet to track daily NTD expenses, monitor category limits, and get smart forecasts.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="form-panel">
+        <div class="form-box">
+            <div class="form-header">
+                <div class="form-title-row">
+                    <img src="/assets/Spendr.png" alt="Spendr logo" class="brand-img" />
+                    <h1>Create your account</h1>
+                </div>
+                <p>Set up your account to track NTD expenses and daily allowance.</p>
+            </div>
+
+            <form id="signupForm">
+                <div class="field">
+                    <label for="name">Name</label>
+                    <input type="text" id="name" placeholder="e.g., Lin Yi-Chen" required />
+                </div>
+
+                <div class="field">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" placeholder="e.g., student@university.edu.tw" required />
+                </div>
+
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="At least 6 characters" minlength="6" required />
+                </div>
+
+                <button type="submit" class="submit-btn">Sign Up</button>
+                <div class="error-msg" id="signupError"></div>
+            </form>
+
+            <div class="switch-prompt">
+                Have an account? <a href="/login.html" class="text-link">Sign In</a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <strong>Spendr</strong>
+    <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
+</footer>
+
+<script>
+    const signupForm = document.getElementById("signupForm");
+    const signupError = document.getElementById("signupError");
+
+    signupForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      signupError.textContent = "";
+
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value
+      };
+
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        signupError.textContent = data.error || "Could not create account.";
+        return;
+      }
+
+      localStorage.setItem("spendr_user", JSON.stringify(data.user));
+      window.location.href = "/index.html";
+    });
+</script>
+</body>
+</html>
