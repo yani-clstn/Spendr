@@ -18,10 +18,11 @@ These gaps were settled when the requirements were approved.
 - **Q4. Guest Mode.** It is out of scope for the redesign but already works. Decision: keep it unchanged.
 - **Q5. Weekly Summary Report.** It needs an email service. Decision: show it as "Coming later".
 
-## Waiting for
-- Exchange rates for PHP, USD and EUR, with their date and source. Needed for T21.
+## Built
+
+All 25 tasks are done, including the optional ones. The exchange rates are approximate and dated 2026-12-18: USD from the Central Bank of the R.O.C., and EUR and PHP worked out from it with European Central Bank rates.
 
 ## Next steps
-1. T1: tests and the latest `main`.
-2. T2: database upgrade.
-3. T3: split the routes.
+1. The team tries every page and reviews the code.
+2. Merge `feature/redesign`.
+3. Update the forecast formula in the proposal document.

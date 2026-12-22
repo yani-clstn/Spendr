@@ -96,23 +96,7 @@ Edit expense, monthly reports, charts, search, login/registration, CSV export.
 
 ## 4. Database design (SQLite, file `expenses.db`)
 
-**users**: id, name, email (unique), password_hash, salt, created_at, is_guest (0 or 1). Passwords are stored as salted PBKDF2 hashes.
-
-**sessions**: token_hash (PK), user_id, expires_at (Unix seconds). The browser holds the random token in an HttpOnly cookie; the database stores only its SHA-256 hash.
-
-**expenses**
-| Field | Type | Notes |
-|---|---|---|
-| id | INTEGER PK AUTOINCREMENT | |
-| expense_date | TEXT | YYYY-MM-DD |
-| category | TEXT | one of the six categories |
-| description | TEXT | |
-| amount | REAL | rounded to 2 decimals |
-| user_id | INTEGER | owner, references users(id) |
-
-Planned additions: `source` (manual, receipt, screenshot, paste, import) and `reference_no` columns.
-
-**budgets**: id, month (TEXT, YYYY-MM), amount (REAL), user_id. One budget per user per month.
+The tables are listed in [README.md](README.md#database), and their columns are in `Database.java`. Every personal record has a `user_id`, and amounts are stored in NTD.
 
 Older `expenses.db` files are upgraded when the server starts. Records from before accounts were separated go to the oldest account, or to the first account created if there is none.
 
@@ -122,25 +106,9 @@ Older `expenses.db` files are upgraded when the server starts. Records from befo
 
 ## 5. API (current and planned)
 
-Every error is returned as `{error}`. All expense, budget, total, and dashboard endpoints need a session (401 without one) and only use that user's records.
+The endpoints are listed in [README.md](README.md#api).
 
-| Method | Endpoint | Status |
-|---|---|---|
-| GET | `/api/health` | done |
-| POST | `/api/auth/signup` | done (signs in; a guest keeps their records) |
-| POST | `/api/auth/login` | done (`remember: true` keeps the session for 30 days) |
-| POST | `/api/auth/guest` | done (starts a separate guest session) |
-| POST | `/api/auth/logout` | done |
-| GET | `/api/auth/me` | done (the signed-in user) |
-| POST | `/api/expenses` | done |
-| GET | `/api/expenses?category=` | done |
-| DELETE | `/api/expenses/{id}` | done |
-| GET | `/api/total` | done |
-| GET, PUT | `/api/budget` | done |
-| GET | `/api/dashboard?month=` | done (totals, budget, category summary, coach results) |
-| POST | `/api/goals` | planned |
-| GET | `/api/suggest-category?text=` | planned |
-| POST | `/api/receipts/scan`, `/api/import` | planned |
+Still planned: `POST /api/goals`, `GET /api/suggest-category?text=`, `POST /api/receipts/scan`, and `/api/import`.
 
 ---
 
@@ -158,18 +126,9 @@ Every error is returned as `{error}`. All expense, budget, total, and dashboard 
 
 (IntelliJ shows yellow vulnerability warnings for some transitive versions. They are not blocking. Consider upgrading versions later.)
 
-**Files:**
-- `src/main/java/Main.java`: Javalin server, routes, and error handling
-- `src/main/java/Database.java`: connection, tables, and upgrade of older databases
-- `src/main/java/AuthStore.java`: signup, login, and guest users
-- `src/main/java/SessionStore.java`: session tokens
-- `src/main/java/FinanceStore.java`: expenses, budgets, and category totals
-- `src/main/java/BudgetCoach.java`: Safe-to-Spend, Month-End Forecast, and No-Spend Streak
-- `src/main/java/Money.java`: amount rounding and validation
-- `src/main/resources/public/`: `index.html` (dashboard), `login.html`, `signup.html`, `guest.html`, `auth.css`, and `api.js` (shared request helper)
-- `.gitignore` includes `.idea/`, `target/`, `*.db`
+**Files:** see [README.md](README.md#project-structure).
 
-**Done:** core features 1 to 6 in section 3, the three core Budget Coach features, accounts, and Guest Mode.
+**Done:** accounts, Guest Mode, and the six sections: Overview, Expenses, Budgets, Smart Coach, Recurring, and Settings. The full plan is in [specs/redesign](../specs/redesign/index.md).
 
 ### Git state
 - Local branch renamed from `master` to **`main`**, pushed to `origin` over **HTTPS** (`https://github.com/yani-clstn/Spendr.git`). An earlier SSH remote failed with "Permission denied (publickey)", which was fixed by switching the remote URL to HTTPS.

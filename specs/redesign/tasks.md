@@ -57,37 +57,37 @@ The main calculations and the landing page are finished.
 
 Regular bills are tracked and logged.
 
-- [ ] **T15 (B):** Create `DueDates` and `RecurringStore` with Monthly and Weekly items. Satisfies [R22](requirements.md#r22-manage-recurring-items), [R24](requirements.md#r24-recurring-summary), [R2](requirements.md#r2-real-private-data).
+- [x] **T15 (B):** Create `DueDates` and `RecurringStore` with Monthly and Weekly items. Satisfies [R22](requirements.md#r22-manage-recurring-items), [R24](requirements.md#r24-recurring-summary), [R2](requirements.md#r2-real-private-data).
   - Done when: Tests cover the 31st in April and February, weekly items, and the three summary figures.
-- [ ] **T16 (B):** Create `RecurringJob` and Log now. Satisfies [R23](requirements.md#r23-automatic-logging).
+- [x] **T16 (B):** Create `RecurringJob` and Log now. Satisfies [R23](requirements.md#r23-automatic-logging).
   - Done when: Tests cover missed days, restarts, no double logging, and a deleted logged expense.
-- [ ] **T17 (F):** Build `recurring.html`: form, filters, summary cards, table, Auto-Log switch and Log now. Satisfies [R22](requirements.md#r22-manage-recurring-items), [R23](requirements.md#r23-automatic-logging), [R24](requirements.md#r24-recurring-summary).
+- [x] **T17 (F):** Build `recurring.html`: form, filters, summary cards, table, Auto-Log switch and Log now. Satisfies [R22](requirements.md#r22-manage-recurring-items), [R23](requirements.md#r23-automatic-logging), [R24](requirements.md#r24-recurring-summary).
   - Done when: Due Date changes with the frequency, and logged bills appear in Expenses.
-- [ ] **T18 (B + F):** Optional: add Yearly items. Satisfies [R22](requirements.md#r22-manage-recurring-items).
+- [x] **T18 (B + F):** Optional: add Yearly items. Satisfies [R22](requirements.md#r22-manage-recurring-items).
   - Done when: Tests cover February 29. Skip this task if time is short.
 
 ## Phase 6: Settings and currency
 
 Students control their account, alerts and display.
 
-- [ ] **T19 (B):** Add profile, password, alert and delete-records endpoints. Satisfies [R25](requirements.md#r25-alert-settings), [R26](requirements.md#r26-profile-and-password), [R29](requirements.md#r29-delete-all-records), [R2](requirements.md#r2-real-private-data).
+- [x] **T19 (B):** Add profile, password, alert and delete-records endpoints. Satisfies [R25](requirements.md#r25-alert-settings), [R26](requirements.md#r26-profile-and-password), [R29](requirements.md#r29-delete-all-records), [R2](requirements.md#r2-real-private-data).
   - Done when: Tests cover a used email, a wrong password, other devices being signed out, and other students' records being untouched.
-- [ ] **T20 (F):** Build `settings.html`: profile, preferences, alerts and delete records. Satisfies [R25](requirements.md#r25-alert-settings), [R26](requirements.md#r26-profile-and-password), [R27](requirements.md#r27-financial-preferences), [R29](requirements.md#r29-delete-all-records).
+- [x] **T20 (F):** Build `settings.html`: profile, preferences, alerts and delete records. Satisfies [R25](requirements.md#r25-alert-settings), [R26](requirements.md#r26-profile-and-password), [R27](requirements.md#r27-financial-preferences), [R29](requirements.md#r29-delete-all-records).
   - Done when: Every card saves and reloads correctly, guests see Save as Account, and Weekly Summary shows Coming later.
-- [ ] **T21 (B + F):** Add exchange rates, `money.js` and the currency bars. Needs the team's rates. Satisfies [R5](requirements.md#r5-display-currency).
+- [x] **T21 (B + F):** Add exchange rates, `money.js` and the currency bars. Needs the team's rates. Satisfies [R5](requirements.md#r5-display-currency).
   - Done when: Switching currency changes the display only, and the rates label shows their date.
-- [ ] **T22 (B + F):** Add the CSV export, `report.html` and the print button. Satisfies [R28](requirements.md#r28-export).
+- [x] **T22 (B + F):** Add the CSV export, `report.html` and the print button. Satisfies [R28](requirements.md#r28-export).
   - Done when: Chinese text opens correctly in Excel, risky text is made safe, and the report prints on A4.
 
 ## Phase 7: Finish
 
 The app and its documents agree.
 
-- [ ] **T23 (B + F):** Check every requirement on a computer and at 375px, using a new database and an upgraded one. Fix what fails. Satisfies [R1](requirements.md#r1-shared-layout), [R2](requirements.md#r2-real-private-data), [R3](requirements.md#r3-keep-existing-data), [R4](requirements.md#r4-categories), [R6](requirements.md#r6-clear-errors).
+- [x] **T23 (B + F):** Check every requirement on a computer and at 375px, using a new database and an upgraded one. Fix what fails. Satisfies [R1](requirements.md#r1-shared-layout), [R2](requirements.md#r2-real-private-data), [R3](requirements.md#r3-keep-existing-data), [R4](requirements.md#r4-categories), [R6](requirements.md#r6-clear-errors).
   - Done when: Every box in the requirements is ticked or explained.
-- [ ] **T24 (B + F):** Update `docs/README.md`, `docs/PROJECT_CONTEXT.md`, and the proposal's forecast formula. Satisfies [R17](requirements.md#r17-month-end-forecast).
+- [x] **T24 (B + F):** Update `docs/README.md`, `docs/PROJECT_CONTEXT.md`, and the proposal's forecast formula. Satisfies [R17](requirements.md#r17-month-end-forecast).
   - Done when: The documents describe the finished app.
-- [ ] **T25 (F):** Optional: add the static How It Works page. Satisfies [R16](requirements.md#r16-safe-to-spend), [R17](requirements.md#r17-month-end-forecast), [R19](requirements.md#r19-no-spend-streak).
+- [x] **T25 (F):** Optional: add the static How It Works page. Satisfies [R16](requirements.md#r16-safe-to-spend), [R17](requirements.md#r17-month-end-forecast), [R19](requirements.md#r19-no-spend-streak).
   - Done when: The formulas match the app.
 
 ## Pull requests

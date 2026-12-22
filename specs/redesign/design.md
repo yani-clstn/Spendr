@@ -32,6 +32,8 @@ One HTML file per section, matching the `settings.html` address in the screensho
 | `app.css` | Shared theme, taken from the current dashboard styles |
 | `layout.js` | Draws the sidebar and top bar, checks the session, handles Sign Out |
 | `money.js` | Formats amounts and converts them for display |
+| `chart.js` | Weekly graph |
+| `how.html` | Explains the formulas |
 | `api.js` | Existing request helper |
 
 On phones the sidebar opens from a menu button. The weekly graph and donut are drawn as SVG with our own code, so no chart library is needed. Student text is always added with `textContent`.
@@ -55,9 +57,9 @@ Satisfies [R3](requirements.md#r3-keep-existing-data) and the storage part of ev
 | `settings` | `user_id` PK, `student_id`, `school`, `display_currency`, `default_budget`, `alert_threshold`, `auto_reset`, `alert_daily`, `alert_overspend`, `alert_streak`, `alert_autolog` | A missing row means the defaults |
 | `category_budgets` | `user_id`, `month`, `category`, `amount` | PK is user, month and category |
 | `month_setup` | `user_id`, `month`, `notice` | Marks a month as prepared, so it happens once |
-| `recurring_items` | `id`, `user_id`, `name`, `category`, `amount`, `frequency`, `due_day`, `due_month`, `auto_log`, `auto_log_from` | `due_day` is 1 to 31, or 1 (Monday) to 7 for weekly. `due_month` is for yearly |
+| `recurring_items` | `id`, `user_id`, `name`, `category`, `amount`, `frequency`, `due_day`, `due_month`, `auto_log`, `auto_log_from`, `created_on` | `due_day` is 1 to 31, or 1 (Monday) to 7 for weekly. `due_month` is for yearly |
 | `recurring_logs` | `recurring_id`, `due_date`, `expense_id` | PK is item and due date |
-| `currency_rates` | `code` PK, `per_ntd`, `updated_on` | Edited by hand |
+| `currency_rates` | `code` PK, `per_ntd`, `updated_on` | Set in `Database.saveCurrencyRates`, updated by hand |
 
 `Database.java` adds these in the same single transaction it uses now, so a failed upgrade changes nothing.
 
@@ -77,6 +79,7 @@ Satisfies [R3](requirements.md#r3-keep-existing-data) and the storage part of ev
 | `DueDates` | Works out due dates, including short months | R22 |
 | `RecurringJob` | Logs due bills | R23 |
 | `CsvWriter` | Safe CSV output | R28 |
+| `Web` | Session cookie and input helpers shared by the routes | R2, R6 |
 
 ## API
 
@@ -132,7 +135,7 @@ Satisfies [R22](requirements.md#r22-manage-recurring-items), [R23](requirements.
 - Monthly and yearly due day = the smaller of `due_day` and the last day of that month.
 - `RecurringJob` runs when the server starts and then every hour. For each Auto-Log item it logs every unlogged due date from `auto_log_from` to today.
 - The `recurring_logs` row and the expense are saved together. The row stays if the expense is deleted, so it is never logged again.
-- "Log now" logs the earliest unlogged due date in the current month.
+- "Log now" logs the earliest unlogged due date in the current month. Dates before the item was created do not count.
 - Turning Auto-Log on sets `auto_log_from` to today.
 - Deleting an item removes its log rows and clears `recurring_id` on its expenses.
 
@@ -174,6 +177,3 @@ Satisfies [R7](requirements.md#r7-budget-cards), [R8](requirements.md#r8-weekly-
 | Browser print to PDF | A Java PDF library | No new dependency, and Chinese text works |
 | Fixed-rule tips | An AI service | Free, works offline and explainable |
 | Separate `settings` table | More columns on `users` | Keeps login data separate |
-
-## Needed from the team
-- Exchange rates for PHP, USD and EUR, with their date and source.
