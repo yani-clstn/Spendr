@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.sqlite.SQLiteConfig;
 
 public class Database {
@@ -101,6 +102,7 @@ public class Database {
                 createTables(st);
                 upgradeOldTables(con, st);
                 giveOldRecordsToFirstAccount(con);
+                saveCurrencyRates(con);
             }
             return null;
         });
@@ -183,6 +185,21 @@ public class Database {
                 + "code TEXT PRIMARY KEY,"
                 + "per_ntd REAL NOT NULL,"
                 + "updated_on TEXT NOT NULL)");
+    }
+
+    /**
+     * Approximate rates for display, updated by hand: change the numbers and the date together.
+     * Sources: Central Bank of the R.O.C. (USD) and European Central Bank (EUR and PHP, through USD).
+     */
+    private static void saveCurrencyRates(Connection con) throws SQLException {
+        String updatedOn = "2026-12-18";
+        Map<String, Double> perNtd = Map.of("USD", 0.03021, "EUR", 0.02822, "PHP", 1.937);
+        for (Map.Entry<String, Double> rate : perNtd.entrySet()) {
+            update(con, "INSERT INTO currency_rates (code, per_ntd, updated_on) VALUES (?, ?, ?) "
+                            + "ON CONFLICT(code) DO UPDATE SET per_ntd = excluded.per_ntd, "
+                            + "updated_on = excluded.updated_on WHERE excluded.updated_on > currency_rates.updated_on",
+                    rate.getKey(), rate.getValue(), updatedOn);
+        }
     }
 
     private static String budgetsTable(String tableName) {

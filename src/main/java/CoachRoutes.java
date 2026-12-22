@@ -1,37 +1,81 @@
 import io.javalin.Javalin;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+/** Overview and Smart Coach. Both use the same calculations, so their figures always match. */
 public class CoachRoutes {
 
-    private final FinanceStore store = new FinanceStore();
+    private final FinanceStore finance = new FinanceStore();
+    private final BudgetStore budgets = new BudgetStore();
+    private final SettingsStore settings = new SettingsStore();
     private final BudgetCoach coach = new BudgetCoach();
+    private final SpendingStats stats = new SpendingStats();
+    private final InsightWriter insights = new InsightWriter();
 
     public void add(Javalin app) {
-        app.get("/api/dashboard", ctx -> {
+        app.get("/api/overview", ctx -> {
             int userId = Web.requireUser(ctx).id();
-            YearMonth yearMonth = Web.readMonth(ctx);
-            String month = yearMonth.toString();
+            YearMonth month = Web.readMonth(ctx);
             LocalDate today = LocalDate.now();
-            LocalDate referenceDate = BudgetCoach.referenceDate(yearMonth, today);
-
-            FinanceStore.BudgetSummary summary = store.getBudgetSummary(userId, month);
-            BudgetCoach.CoachResult coachResult = coach.analyze(
-                    yearMonth,
-                    summary.budget(),
-                    summary.spent(),
-                    store.getMonthSpentThrough(userId, month, referenceDate),
-                    store.getLastExpenseDate(userId, referenceDate),
-                    today
-            );
-
-            ctx.json(Map.of(
-                    "totalAllTime", store.getTotalSpent(userId),
-                    "budgetSummary", summary,
-                    "coach", coachResult,
-                    "categoryBreakdown", store.getCategoryBreakdown(userId, month)
-            ));
+            Map<String, Object> result = calculate(userId, month, today);
+            LocalDate reference = BudgetCoach.referenceDate(month, today);
+            // The week may include later-dated expenses
+            Map<LocalDate, Double> daily = finance.getDailyTotals(userId, FinanceStore.weekOf(reference).to());
+            result.put("week", stats.week(daily, reference));
+            result.put("alerts", alerts(userId, month, today, result));
+            ctx.json(result);
         });
+
+        app.get("/api/coach", ctx -> {
+            int userId = Web.requireUser(ctx).id();
+            YearMonth month = Web.readMonth(ctx);
+            LocalDate today = LocalDate.now();
+            Map<String, Object> result = calculate(userId, month, today);
+            LocalDate reference = BudgetCoach.referenceDate(month, today);
+            Map<LocalDate, Double> daily = finance.getDailyTotals(userId, reference);
+            result.put("velocity", stats.velocity(daily, reference));
+            result.put("peak", stats.weekdayPeak(daily, reference));
+            result.put("tips", insights.tips((BudgetStore.BudgetView) result.get("budget")));
+            ctx.json(result);
+        });
+    }
+
+    private Map<String, Object> calculate(int userId, YearMonth month, LocalDate today) throws SQLException {
+        budgets.prepareMonth(userId, YearMonth.from(today));
+        BudgetStore.BudgetView budget = budgets.getBudget(userId, month, today);
+        LocalDate reference = BudgetCoach.referenceDate(month, today);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("budget", budget);
+        result.put("coach", coach.analyze(month, budget.budget(), budget.spent(),
+                finance.getMonthSpentThrough(userId, month, reference), today));
+        result.put("streak", stats.streak(finance.getDailyTotals(userId, reference), reference));
+        return result;
+    }
+
+    private List<InsightWriter.Alert> alerts(int userId, YearMonth month, LocalDate today,
+                                             Map<String, Object> result) throws SQLException {
+        SettingsStore.Alerts rules = settings.getAlerts(userId);
+        BudgetStore.BudgetView budget = (BudgetStore.BudgetView) result.get("budget");
+        List<InsightWriter.Alert> alerts = new ArrayList<>();
+        if (rules.overspend()) {
+            alerts.addAll(insights.budgetAlerts(budget, settings.getPreferences(userId).alertThreshold()));
+        }
+        if (!month.equals(YearMonth.from(today))) return alerts;
+
+        double safeToSpend = ((BudgetCoach.CoachResult) result.get("coach")).safeToSpendDaily();
+        if (rules.daily() && safeToSpend > 0) {
+            alerts.add(insights.dailyReminder(safeToSpend));
+        }
+        InsightWriter.Alert streak = insights.streakAlert(((SpendingStats.Streak) result.get("streak")).current());
+        if (rules.streak() && streak != null) {
+            alerts.add(streak);
+        }
+        return alerts;
     }
 }

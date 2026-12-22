@@ -1,20 +1,20 @@
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
 
+/** Safe-to-spend and the month-end forecast. */
 public class BudgetCoach {
 
+    /** pacingPercent is positive when under the budget and negative when over it. */
     public record CoachResult(
-            String month,
             int daysInMonth,
             int daysElapsed,
             int daysRemaining,
+            double averageDaily,
             double safeToSpendDaily,
             double projectedMonthEnd,
-            double forecastRatio,
-            double projectedOverspend,
-            String forecastStatus,
-            int noSpendStreakDays
+            double forecastPercent,
+            double pacingPercent,
+            String forecastStatus
     ) {}
 
     /** The last day of the month that has already happened: today, or month end for a past month. */
@@ -23,73 +23,58 @@ public class BudgetCoach {
         return today.isAfter(monthEnd) ? monthEnd : today;
     }
 
+    /** Counts today, because it can still be spent on. A past month has 0 days left. */
+    public static int daysRemaining(YearMonth month, LocalDate today) {
+        YearMonth currentMonth = YearMonth.from(today);
+        if (month.isBefore(currentMonth)) return 0;
+        if (month.isAfter(currentMonth)) return month.lengthOfMonth();
+        return month.lengthOfMonth() - today.getDayOfMonth() + 1;
+    }
+
     /**
-     * @param monthSpent    everything recorded in the month, including later dates
-     * @param spentSoFar    the part of monthSpent dated on or before the reference date
-     * @param lastSpendDate latest expense on or before the reference date, or null if none
+     * @param monthSpent everything recorded in the month, including later dates
+     * @param spentSoFar the part of monthSpent dated on or before the reference date
      */
-    public CoachResult analyze(YearMonth month,
-                               double budget,
-                               double monthSpent,
-                               double spentSoFar,
-                               LocalDate lastSpendDate,
+    public CoachResult analyze(YearMonth month, double budget, double monthSpent, double spentSoFar,
                                LocalDate today) {
         int daysInMonth = month.lengthOfMonth();
-        YearMonth currentMonth = YearMonth.from(today);
-
+        int daysRemaining = daysRemaining(month, today);
         int daysElapsed;
-        int daysRemaining;
-        if (month.equals(currentMonth)) {
+        if (month.equals(YearMonth.from(today))) {
             daysElapsed = today.getDayOfMonth();
-            daysRemaining = daysInMonth - daysElapsed + 1; // today can still be spent on
-        } else if (month.isBefore(currentMonth)) {
-            daysElapsed = daysInMonth;
-            daysRemaining = 0;
         } else {
-            daysElapsed = 0;
-            daysRemaining = daysInMonth;
+            daysElapsed = daysInMonth - daysRemaining;
         }
 
         double remainingBudget = budget - monthSpent;
-        double safeToSpendDaily = (remainingBudget > 0 && daysRemaining > 0)
-                ? remainingBudget / daysRemaining
-                : 0.0;
+        double safeToSpendDaily = (remainingBudget > 0 && daysRemaining > 0) ? remainingBudget / daysRemaining : 0;
 
         // Only past spending sets the daily pace. Later-dated expenses are added once.
-        double pace = (daysElapsed > 0) ? spentSoFar / daysElapsed : 0.0;
+        double averageDaily = (daysElapsed > 0) ? spentSoFar / daysElapsed : 0;
         double plannedLater = monthSpent - spentSoFar;
-        double projectedMonthEnd = Money.round(pace * daysInMonth + plannedLater);
-
-        double forecastRatio = (budget > 0) ? projectedMonthEnd / budget : 0.0;
-        double projectedOverspend = (budget > 0) ? Math.max(0.0, projectedMonthEnd - budget) : 0.0;
+        double projectedMonthEnd = Money.round(averageDaily * daysInMonth + plannedLater);
 
         String forecastStatus;
         if (budget <= 0) {
             forecastStatus = "NO_BUDGET";
-        } else if (forecastRatio < 0.90) {
+        } else if (projectedMonthEnd < budget * 0.90) {
             forecastStatus = "GREEN";
-        } else if (forecastRatio <= 1.00) {
+        } else if (projectedMonthEnd <= budget) {
             forecastStatus = "YELLOW";
         } else {
             forecastStatus = "RED";
         }
 
-        int streak = 0;
-        if (daysElapsed > 0 && lastSpendDate != null) {
-            streak = (int) ChronoUnit.DAYS.between(lastSpendDate, referenceDate(month, today));
-        }
-
         return new CoachResult(
-                month.toString(),
                 daysInMonth,
                 daysElapsed,
                 daysRemaining,
+                Money.round(averageDaily),
                 Money.round(safeToSpendDaily),
                 projectedMonthEnd,
-                Math.round(forecastRatio * 10000.0) / 10000.0,
-                Money.round(projectedOverspend),
-                forecastStatus,
-                streak
+                Money.percent(projectedMonthEnd, budget),
+                Money.percent(budget - projectedMonthEnd, budget),
+                forecastStatus
         );
     }
 }

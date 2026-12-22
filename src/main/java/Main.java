@@ -22,6 +22,7 @@ public class Main {
         new ExpenseRoutes().add(app);
         new BudgetRoutes().add(app);
         new CoachRoutes().add(app);
+        new SettingsRoutes().add(app);
         return app;
     }
 

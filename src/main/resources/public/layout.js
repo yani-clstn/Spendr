@@ -62,6 +62,7 @@ async function startPage() {
     showError(res, "Could not load your account.");
     return null;
   }
+  await loadMoney();
   return res.data;
 }
 
@@ -212,4 +213,14 @@ function progressBar(percent, level, label) {
   bar.setAttribute("role", "img");
   bar.setAttribute("aria-label", `${label}: ${percent}%`);
   return bar;
+}
+
+function setBadge(id, text, status) {
+  byId(id).className = text ? `badge badge-${status}` : "";
+  byId(id).textContent = text;
+}
+
+function pacingText(percent) {
+  if (percent === 0) return "Pacing exactly on your monthly target.";
+  return `Pacing ${Math.abs(percent)}% ${percent > 0 ? "under" : "over"} your monthly target.`;
 }
