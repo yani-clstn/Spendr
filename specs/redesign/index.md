@@ -3,7 +3,7 @@
 | Stage | Status |
 |---|---|
 | [Requirements](requirements.md) | Approved on 2026-12-22 |
-| Design | Not started |
+| [Design](design.md) | Approved on 2026-12-22 |
 | Tasks | Not started |
 
 ## Decisions
@@ -17,6 +17,5 @@ These gaps were settled when the requirements were approved.
 - **Q5. Weekly Summary Report.** It needs an email service. Decision: show it as "Coming later".
 
 ## Next steps
-1. Write the design: database, API and pages.
-2. Write the ordered task list.
-3. Start building with the first task.
+1. Write the ordered task list.
+2. Start building with the first task.
