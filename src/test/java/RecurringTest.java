@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -109,6 +110,7 @@ class RecurringTest {
         assertFalse(store.delete(other, id));
         assertTrue(store.delete(user, id));
         assertEquals(1, dates().size());
+        assertEquals(100, finance.getRecurringSpentThrough(user, YearMonth.from(today), today));
         assertEquals(0, store.overview(user, today).items().size());
     }
 

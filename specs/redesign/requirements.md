@@ -153,7 +153,8 @@ Acceptance criteria:
 As a student, I want to know where I will end up, so that I can adjust.
 WHEN the month has a budget, THE SYSTEM SHALL show the forecast, limit, progress bar, pacing line and status.
 Acceptance criteria:
-- [x] The daily pace uses only expenses dated today or earlier.
+- [x] The daily pace uses only everyday expenses dated today or earlier.
+- [x] Each recurring bill this month counts once, logged or still due. It does not affect the daily pace.
 - [x] Expenses already dated later in the month are added once, on top of the pace. **(Q1)**
 - [x] Pacing is (limit − forecast) ÷ limit, shown as "under" or "over".
 - [x] Green is below 90%, Yellow is 90% to 100%, and Red is above 100%. Overview shows the same result.

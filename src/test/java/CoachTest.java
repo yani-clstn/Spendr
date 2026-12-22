@@ -24,7 +24,7 @@ class CoachTest {
     @Test
     void forecastAddsLaterExpensesOnce() {
         YearMonth nov = YearMonth.of(2026, 11);
-        var result = coach.analyze(nov, 8000, 4000, 1000, LocalDate.of(2026, 11, 10));
+        var result = coach.analyze(nov, 8000, 4000, 1000, 0, 0, LocalDate.of(2026, 11, 10));
         assertEquals(6000, result.projectedMonthEnd());
         assertEquals(25, result.pacingPercent());
         assertEquals("GREEN", result.forecastStatus());
@@ -32,20 +32,30 @@ class CoachTest {
     }
 
     @Test
+    void billsCountOnceInTheForecast() {
+        // Rent of 2500 on the 1st, plus 100 of everyday spending
+        assertEquals(5600, coach.analyze(DEC, 8000, 2600, 2600, 2500, 0, day(1)).projectedMonthEnd());
+        // A 450 bill still to come and an expense of 300 dated later
+        var result = coach.analyze(DEC, 8000, 3800, 3500, 2500, 450, day(10));
+        assertEquals(1000 / 10.0 * 31 + 2500 + 300 + 450, result.projectedMonthEnd());
+        assertEquals(350, result.averageDaily(), "the average still includes everything");
+    }
+
+    @Test
     void forecastStatusLimits() {
-        assertEquals("YELLOW", coach.analyze(DEC, 1000, 900, 900, day(31)).forecastStatus());
-        assertEquals("YELLOW", coach.analyze(DEC, 1000, 1000, 1000, day(31)).forecastStatus());
-        assertEquals("RED", coach.analyze(DEC, 1000, 1000.01, 1000.01, day(31)).forecastStatus());
-        assertEquals("NO_BUDGET", coach.analyze(DEC, 0, 50, 50, day(31)).forecastStatus());
+        assertEquals("YELLOW", coach.analyze(DEC, 1000, 900, 900, 0, 0, day(31)).forecastStatus());
+        assertEquals("YELLOW", coach.analyze(DEC, 1000, 1000, 1000, 0, 0, day(31)).forecastStatus());
+        assertEquals("RED", coach.analyze(DEC, 1000, 1000.01, 1000.01, 0, 0, day(31)).forecastStatus());
+        assertEquals("NO_BUDGET", coach.analyze(DEC, 0, 50, 50, 0, 0, day(31)).forecastStatus());
     }
 
     @Test
     void pastAndFutureMonths() {
-        var past = coach.analyze(YearMonth.of(2026, 11), 5000, 100, 100, day(22));
+        var past = coach.analyze(YearMonth.of(2026, 11), 5000, 100, 100, 0, 0, day(22));
         assertEquals(0, past.daysRemaining());
         assertEquals(0, past.safeToSpendDaily());
         assertEquals(100, past.projectedMonthEnd());
-        var future = coach.analyze(YearMonth.of(2027, 1), 3100, 0, 0, day(22));
+        var future = coach.analyze(YearMonth.of(2027, 1), 3100, 0, 0, 0, 0, day(22));
         assertEquals(100, future.safeToSpendDaily());
         assertEquals(0, future.projectedMonthEnd());
     }

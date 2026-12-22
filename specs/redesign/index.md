@@ -18,6 +18,8 @@ These gaps were settled when the requirements were approved.
 - **Q4. Guest Mode.** It is out of scope for the redesign but already works. Decision: keep it unchanged.
 - **Q5. Weekly Summary Report.** It needs an email service. Decision: show it as "Coming later".
 
+- **Q6. Bills in the forecast.** Treating rent as daily spending gave a very high forecast early in the month. Decision: count each recurring bill once, outside the daily pace.
+
 ## Built
 
 All 25 tasks are done, including the optional ones. The exchange rates are approximate and dated 2026-12-18: USD from the Central Bank of the R.O.C., and EUR and PHP worked out from it with European Central Bank rates.

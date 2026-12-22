@@ -18,7 +18,7 @@ This is a school project for a Java class. It uses a **client-server** design: a
 - **Budgets:** a monthly limit and optional budgets for each category
 - **Smart Coach**
     - **Safe-to-Spend:** `(budget - total spent) / days left in the month`, counting today
-    - **Month-End Forecast:** `(spent up to today / days elapsed) * days in the month + expenses dated later this month`, with a Green / Yellow / Red status
+    - **Month-End Forecast:** `(everyday spending up to today / days elapsed) * days in the month + recurring bills this month + expenses dated later this month`, with a Green / Yellow / Red status
     - **No-Spend Streak:** consecutive days with no expenses, with a personal best
     - Spending velocity, weekly peak, and a tip for each category
 - **Recurring:** monthly, weekly, and yearly bills that can be logged automatically

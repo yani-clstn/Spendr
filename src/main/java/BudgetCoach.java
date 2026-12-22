@@ -32,11 +32,13 @@ public class BudgetCoach {
     }
 
     /**
-     * @param monthSpent everything recorded in the month, including later dates
-     * @param spentSoFar the part of monthSpent dated on or before the reference date
+     * @param monthSpent     everything recorded in the month, including later dates
+     * @param spentSoFar     the part of monthSpent dated on or before the reference date
+     * @param recurringSoFar the part of spentSoFar that came from recurring bills
+     * @param upcomingBills  recurring bills still due this month that are not logged yet
      */
     public CoachResult analyze(YearMonth month, double budget, double monthSpent, double spentSoFar,
-                               LocalDate today) {
+                               double recurringSoFar, double upcomingBills, LocalDate today) {
         int daysInMonth = month.lengthOfMonth();
         int daysRemaining = daysRemaining(month, today);
         int daysElapsed;
@@ -49,10 +51,14 @@ public class BudgetCoach {
         double remainingBudget = budget - monthSpent;
         double safeToSpendDaily = (remainingBudget > 0 && daysRemaining > 0) ? remainingBudget / daysRemaining : 0;
 
-        // Only past spending sets the daily pace. Later-dated expenses are added once.
         double averageDaily = (daysElapsed > 0) ? spentSoFar / daysElapsed : 0;
+
+        // Only everyday spending sets the pace. Rent paid on the 1st does not mean rent every day,
+        // so bills and later-dated expenses are added once.
+        double everydayPace = (daysElapsed > 0) ? (spentSoFar - recurringSoFar) / daysElapsed : 0;
         double plannedLater = monthSpent - spentSoFar;
-        double projectedMonthEnd = Money.round(averageDaily * daysInMonth + plannedLater);
+        double projectedMonthEnd = Money.round(
+                everydayPace * daysInMonth + recurringSoFar + plannedLater + upcomingBills);
 
         String forecastStatus;
         if (budget <= 0) {

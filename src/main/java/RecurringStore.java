@@ -65,11 +65,13 @@ public class RecurringStore {
         return r.frequency().equals("YEARLY") ? r.dueMonth() : null;
     }
 
-    /** Expenses that were already logged are kept. Returns false if this user has no such item. */
+    /**
+     * Expenses that were already logged are kept, and keep their recurring_id so the forecast still
+     * treats them as bills. Ids are never reused. Returns false if this user has no such item.
+     */
     public boolean delete(int userId, int id) throws SQLException {
         return Database.transaction(con -> {
             if (findRow(con, userId, id) == null) return false;
-            Database.update(con, "UPDATE expenses SET recurring_id = NULL WHERE recurring_id = ?", id);
             Database.update(con, "DELETE FROM recurring_logs WHERE recurring_id = ?", id);
             Database.update(con, "DELETE FROM recurring_items WHERE id = ?", id);
             return true;

@@ -108,9 +108,11 @@ Satisfies [R2](requirements.md#r2-real-private-data). Everything below needs a s
 ## Key rules
 
 ### Forecast
-Satisfies [R17](requirements.md#r17-month-end-forecast). Already built.
+Satisfies [R17](requirements.md#r17-month-end-forecast).
 
-`forecast = (spent up to today ÷ days elapsed) × days in month + expenses dated later this month`
+`forecast = (everyday spending up to today ÷ days elapsed) × days in month + recurring bills this month + expenses dated later this month`
+
+Recurring bills are counted once, whether they are logged or still due. "Average spend per day" on Smart Coach still includes them.
 
 ### Category budgets
 Satisfies [R13](requirements.md#r13-monthly-limit), [R14](requirements.md#r14-category-budgets).
@@ -137,7 +139,7 @@ Satisfies [R22](requirements.md#r22-manage-recurring-items), [R23](requirements.
 - The `recurring_logs` row and the expense are saved together. The row stays if the expense is deleted, so it is never logged again.
 - "Log now" logs the earliest unlogged due date in the current month. Dates before the item was created do not count.
 - Turning Auto-Log on sets `auto_log_from` to today.
-- Deleting an item removes its log rows and clears `recurring_id` on its expenses.
+- Deleting an item removes its log rows. Its expenses keep `recurring_id`, so they still count as bills.
 
 ### Currency
 Satisfies [R5](requirements.md#r5-display-currency). `money.js` multiplies NTD by `per_ntd` when drawing the page. No converted amount is ever sent to the server.

@@ -64,7 +64,7 @@ Inspired by the SM-2 spaced repetition algorithm used in the team's other projec
 | Feature | Algorithm |
 |---|---|
 | Safe-to-Spend Daily Allowance | (Budget − Total spent) / Days left in month, counting today. Not shown for past months |
-| Month-End Forecast | (Spent up to today / Days elapsed) × Days in month + expenses already dated later in the month |
+| Month-End Forecast | (Everyday spending up to today / Days elapsed) × Days in month + recurring bills this month + expenses already dated later in the month |
 | Unusual Spending Alert | Flag amount > category mean + 2 standard deviations (needs at least 5 records in that category) |
 | Auto-Categorize | Keyword matching on description (e.g., "milk tea" → Food, "bus" → Transportation) |
 | No-Spend Streak | Days since the last expense, including expenses from earlier months |

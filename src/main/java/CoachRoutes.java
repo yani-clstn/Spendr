@@ -63,8 +63,11 @@ public class CoachRoutes {
 
         Map<String, Object> result = new HashMap<>();
         result.put("budget", budget);
+        double upcomingBills = month.equals(YearMonth.from(today))
+                ? recurring.overview(userId, today).summary().upcoming() : 0;
         result.put("coach", coach.analyze(month, budget.budget(), budget.spent(),
-                finance.getMonthSpentThrough(userId, month, reference), today));
+                finance.getMonthSpentThrough(userId, month, reference),
+                finance.getRecurringSpentThrough(userId, month, reference), upcomingBills, today));
         result.put("streak", stats.streak(finance.getDailyTotals(userId, reference), reference));
         return result;
     }

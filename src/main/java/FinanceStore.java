@@ -142,6 +142,13 @@ public class FinanceStore {
                 rs -> rs.getDouble(1), userId, month.toString(), lastDate.toString()).get(0));
     }
 
+    /** The part of getMonthSpentThrough that came from recurring bills. */
+    public double getRecurringSpentThrough(int userId, YearMonth month, LocalDate lastDate) throws SQLException {
+        return Money.round(Database.query("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE user_id = ? "
+                        + "AND recurring_id IS NOT NULL AND substr(expense_date, 1, 7) = ? AND expense_date <= ?",
+                rs -> rs.getDouble(1), userId, month.toString(), lastDate.toString()).get(0));
+    }
+
     public double getMonthSpent(int userId, YearMonth month) throws SQLException {
         return getMonthSpentThrough(userId, month, month.atEndOfMonth());
     }
