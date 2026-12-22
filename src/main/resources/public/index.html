@@ -3,166 +3,14 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Spendr — Student Expense Tracker (NTD)</title>
+    <title>Spendr — Overview</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
-    <style>
-        :root {
-          --navy: #023047;
-          --navy-mid: #053b57;
-          --navy-soft: #29566e;
-          --teal: #219ebc;
-          --teal-bright: #32bddb;
-          --ice: #e6f4fa;
-          --bg-grad: linear-gradient(180deg, #eff8fc 0%, #e1f1f8 100%);
-          --card: #ffffff;
-          --border: #c6e2ef;
-          --danger: #b42318;
-          --ok-bg: #e6f7ef;
-          --ok-fg: #067647;
-          --warn-bg: #fff6db;
-          --warn-fg: #9a5b00;
-          --bad-bg: #fef3f2;
-          --bad-fg: #b42318;
-        }
-
-        * {
-          box-sizing: border-box;
-        }
-
-        html,
-        body {
-          margin: 0;
-          padding: 0;
-          min-height: 100%;
-          font-family: 'Titillium Web', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-        }
-
-        body {
-          background: var(--bg-grad);
-          color: var(--navy);
-          display: flex;
-          flex-direction: column;
-        }
-
-        button,
-        input,
-        select,
-        textarea {
-          font-family: inherit;
-        }
-
-        .topbar {
-          background: var(--card);
-          border-bottom: 1px solid #d8eef6;
-          padding: 13px 32px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 16px;
-          flex-wrap: wrap;
-          box-shadow: 0 2px 10px rgba(2, 48, 71, 0.06);
-          position: sticky;
-          top: 0;
-          z-index: 10;
-        }
-
-        .brand {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          text-decoration: none;
-          color: var(--navy);
-          font-weight: 800;
-          font-size: 1.3rem;
-        }
-
-        .brand-img {
-          width: 28px;
-          height: 28px;
-          object-fit: contain;
-        }
-
-        .user-bar {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-
-        .user-pill {
-          background: var(--ice);
-          color: var(--navy);
-          border: 1px solid var(--border);
-          padding: 5px 14px;
-          border-radius: 999px;
-          font-size: 0.86rem;
-          font-weight: 700;
-          box-shadow: 0 2px 6px rgba(2, 48, 71, 0.06);
-        }
-
-        .signout-btn {
-          background: linear-gradient(90deg, var(--teal) 0%, var(--navy) 135%);
-          color: #ffffff;
-          border: none;
-          border-radius: 8px;
-          padding: 6px 15px;
-          font-size: 0.86rem;
-          font-weight: 700;
-          cursor: pointer;
-          text-decoration: none;
-          display: inline-flex;
-          align-items: center;
-          box-shadow: 0 4px 12px rgba(2, 48, 71, 0.22);
-          transition: filter 0.15s ease, transform 0.15s ease;
-        }
-
-        .signout-btn:hover {
-          filter: brightness(1.06);
-          transform: translateY(-1px);
-        }
-
-        .container {
-          max-width: 980px;
-          width: 100%;
-          margin: 0 auto;
-          padding: 24px 20px 40px;
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          align-content: start;
-          gap: 20px;
-          flex: 1;
-        }
-
-        .page-head {
-          background: linear-gradient(108deg, var(--navy) 0%, var(--navy-mid) 58%, var(--teal) 135%);
-          color: #ffffff;
-          border-radius: 14px;
-          padding: 20px 24px;
-          box-shadow: 0 10px 24px rgba(2, 48, 71, 0.16);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 16px;
-          flex-wrap: wrap;
-        }
-
-        .page-head h1 {
-          margin: 0 0 2px;
-          font-size: 1.75rem;
-          font-weight: 800;
-          color: #ffb703;
-          text-shadow: 0 3px 10px rgba(2, 48, 71, 0.35);
-        }
-
-        .page-head p {
-          margin: 0;
-          color: #d9f1f9;
-          font-size: 0.94rem;
-          font-weight: 600;
-        }
-
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body data-page="overview">
+<style>
         .grid-2 {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
@@ -439,28 +287,9 @@
           gap: 8px;
           box-shadow: 0 -2px 10px rgba(2, 48, 71, 0.04);
         }
-    </style>
-</head>
-<body>
-<header class="topbar">
-    <a href="/index.html" class="brand">
-        <img src="/assets/Spendr.png" alt="Spendr logo" class="brand-img" />
-        <span>Spendr</span>
-    </a>
-    <div class="user-bar">
-        <span class="user-pill" id="userBadge">Guest Student</span>
-        <a href="/login.html" id="authActionBtn" class="signout-btn">Sign Out</a>
-    </div>
-</header>
-
-<div class="container">
-    <div class="page-head">
-        <div>
-            <h1>Dashboard</h1>
-            <p>Student Expense Tracker &amp; Smart Budget Coach · Amounts in NTD</p>
-        </div>
-    </div>
-
+</style>
+<main class="page">
+    <div class="page-head"><h1>Overview</h1></div>
     <div class="error" id="pageError" role="alert"></div>
 
     <div class="grid-2">
@@ -602,53 +431,12 @@
         </table>
         </div>
     </section>
-</div>
-
-<footer class="footer">
-    <strong>Spendr</strong>
-    <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
-</footer>
+</main>
 
 <script src="/api.js"></script>
+<script src="/layout.js"></script>
 <script>
-    const userBadge = document.getElementById("userBadge");
-    const pageError = document.getElementById("pageError");
-    const authActionBtn = document.getElementById("authActionBtn");
-
-    // Returns true if the session has ended and the page is moving to the sign-in page
-    function redirectIfSignedOut(res) {
-      if (res.status !== 401) return false;
-      window.location.replace("/login.html");
-      return true;
-    }
-
-    async function initUserHeader() {
-      const res = await api("/api/auth/me");
-      if (redirectIfSignedOut(res)) return false;
-      if (!res.ok) {
-        pageError.textContent = res.data.error || "Could not load your account.";
-        return false;
-      }
-
-      userBadge.textContent = res.data.name;
-      if (res.data.guest) {
-        authActionBtn.textContent = "Save as Account";
-        authActionBtn.href = "/signup.html";
-      } else {
-        authActionBtn.textContent = "Sign Out";
-        authActionBtn.addEventListener("click", async (e) => {
-          e.preventDefault();
-          const out = await api("/api/auth/logout", "POST");
-          if (!out.ok) {
-            pageError.textContent = out.data.error || "Could not sign out.";
-            return;
-          }
-          window.location.href = "/login.html";
-        });
-      }
-      return true;
-    }
-
+    const pageError = byId("pageError");
     const totalDisplay = document.getElementById("totalDisplay");
     const budgetForm = document.getElementById("budgetForm");
     const budgetMonthInput = document.getElementById("budgetMonth");
@@ -675,14 +463,7 @@
     const filterCategory = document.getElementById("filterCategory");
     const historyBody = document.getElementById("historyBody");
 
-    // toISOString() uses UTC, which is still yesterday before 8am in Taiwan
-    function localDateString(date) {
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${date.getFullYear()}-${month}-${day}`;
-    }
-
-    const today = localDateString(new Date());
+    const today = localDateString();
     document.getElementById("expenseDate").value = today;
     budgetMonthInput.value = today.slice(0, 7);
 
@@ -917,7 +698,7 @@
 
     filterCategory.addEventListener("change", refresh);
 
-    initUserHeader().then((ready) => {
+    startPage().then((ready) => {
       if (ready) refresh();
     });
 </script>

@@ -38,16 +38,6 @@ public class FinanceStore {
         return Money.validate("Amount", e.amount());
     }
 
-    public boolean isValidMonth(String month) {
-        if (month == null || !month.matches("\\d{4}-\\d{2}")) return false;
-        try {
-            YearMonth.parse(month);
-            return true;
-        } catch (Exception ex) {
-            return false;
-        }
-    }
-
     public void addExpense(int userId, Expense e) throws SQLException {
         String sql = "INSERT INTO expenses (expense_date, category, description, amount, user_id) VALUES (?, ?, ?, ?, ?)";
         try (Connection con = Database.getConnection();

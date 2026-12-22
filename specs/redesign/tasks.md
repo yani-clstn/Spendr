@@ -9,13 +9,13 @@ Follows the [design](design.md) and meets the [requirements](requirements.md).
 
 The app works as before, with tests, the new database structure and the shared layout.
 
-- [ ] **T1 (B):** Bring the latest `main` into `feature/redesign`. Add JUnit 5 and the `spendr.db` system property, with one passing test. Satisfies [R3](requirements.md#r3-keep-existing-data).
+- [x] **T1 (B):** Bring the latest `main` into `feature/redesign`. Add JUnit 5 and the `spendr.db` system property, with one passing test. Satisfies [R3](requirements.md#r3-keep-existing-data).
   - Done when: `mvn test` passes and tests never touch `expenses.db`.
-- [ ] **T2 (B):** Add the new tables and columns to `Database.java`, with an upgrade test that starts from today's structure. Satisfies [R3](requirements.md#r3-keep-existing-data), [R4](requirements.md#r4-categories).
+- [x] **T2 (B):** Add the new tables and columns to `Database.java`, with an upgrade test that starts from today's structure. Satisfies [R3](requirements.md#r3-keep-existing-data), [R4](requirements.md#r4-categories).
   - Done when: Counts and totals match after the upgrade, a forced failure changes nothing, and starting twice is safe.
-- [ ] **T3 (B):** Split `Main` into one routes class per section, without changing behaviour. Satisfies [R2](requirements.md#r2-real-private-data), [R6](requirements.md#r6-clear-errors).
+- [x] **T3 (B):** Split `Main` into one routes class per section, without changing behaviour. Satisfies [R2](requirements.md#r2-real-private-data), [R6](requirements.md#r6-clear-errors).
   - Done when: The current dashboard still works, and signed-out requests get 401.
-- [ ] **T4 (F):** Create `app.css` and `layout.js`, and move the current dashboard into the new layout. The other five pages open with a heading only. Satisfies [R1](requirements.md#r1-shared-layout).
+- [x] **T4 (F):** Create `app.css` and `layout.js`, and move the current dashboard into the new layout. The other five pages open with a heading only. Satisfies [R1](requirements.md#r1-shared-layout).
   - Done when: All six links work, the current one is highlighted, Sign Out works, and nothing scrolls sideways at 375px.
 
 ## Phase 2: Expenses
