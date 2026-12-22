@@ -129,6 +129,8 @@
           margin: 0 auto;
           padding: 24px 20px 40px;
           display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          align-content: start;
           gap: 20px;
           flex: 1;
         }
@@ -245,6 +247,14 @@
           font-weight: 600;
           color: var(--navy-soft);
           min-height: 1.2em;
+        }
+
+        .status-note.over { color: var(--danger); }
+        .status-note.warn { color: var(--warn-fg); }
+        .status-note.ok { color: var(--ok-fg); }
+
+        #pageError:empty {
+          display: none;
         }
 
         .coach-grid {
@@ -389,6 +399,10 @@
           color: var(--navy);
         }
 
+        .table-wrap {
+          overflow-x: auto;
+        }
+
         table {
           width: 100%;
           border-collapse: collapse;
@@ -446,6 +460,8 @@
             <p>Student Expense Tracker &amp; Smart Budget Coach · Amounts in NTD</p>
         </div>
     </div>
+
+    <div class="error" id="pageError" role="alert"></div>
 
     <div class="grid-2">
         <section class="card">
@@ -506,7 +522,7 @@
                         <span class="badge badge-NO_BUDGET" id="forecastBadge">NO BUDGET</span>
                     </div>
                     <div class="mini-stat-val" id="forecastVal">NT$ 0</div>
-                    <div class="status-note" id="forecastNote" style="font-weight: 600;"></div>
+                    <div class="status-note" id="forecastNote"></div>
                 </div>
 
                 <div class="coach-item">
@@ -571,6 +587,7 @@
             </label>
         </div>
 
+        <div class="table-wrap">
         <table>
             <thead>
             <tr>
@@ -583,6 +600,7 @@
             </thead>
             <tbody id="historyBody"></tbody>
         </table>
+        </div>
     </section>
 </div>
 
@@ -591,35 +609,45 @@
     <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
 </footer>
 
+<script src="/api.js"></script>
 <script>
     const userBadge = document.getElementById("userBadge");
+    const pageError = document.getElementById("pageError");
     const authActionBtn = document.getElementById("authActionBtn");
 
-    function initUserHeader() {
-      const params = new URLSearchParams(window.location.search);
-      const isGuest = params.get("guest") === "1";
-      let savedUser = null;
-      try {
-        savedUser = JSON.parse(localStorage.getItem("spendr_user") || "null");
-      } catch (_) {
-        savedUser = null;
-      }
-
-      if (savedUser && savedUser.name && !isGuest) {
-        userBadge.textContent = savedUser.name;
-        authActionBtn.textContent = "Sign Out";
-        authActionBtn.href = "/login.html";
-        authActionBtn.addEventListener("click", () => {
-          localStorage.removeItem("spendr_user");
-        });
-      } else {
-        userBadge.textContent = "Guest Student";
-        authActionBtn.textContent = "Sign In";
-        authActionBtn.href = "/login.html";
-      }
+    // Returns true if the session has ended and the page is moving to the sign-in page
+    function redirectIfSignedOut(res) {
+      if (res.status !== 401) return false;
+      window.location.replace("/login.html");
+      return true;
     }
 
-    initUserHeader();
+    async function initUserHeader() {
+      const res = await api("/api/auth/me");
+      if (redirectIfSignedOut(res)) return false;
+      if (!res.ok) {
+        pageError.textContent = res.data.error || "Could not load your account.";
+        return false;
+      }
+
+      userBadge.textContent = res.data.name;
+      if (res.data.guest) {
+        authActionBtn.textContent = "Save as Account";
+        authActionBtn.href = "/signup.html";
+      } else {
+        authActionBtn.textContent = "Sign Out";
+        authActionBtn.addEventListener("click", async (e) => {
+          e.preventDefault();
+          const out = await api("/api/auth/logout", "POST");
+          if (!out.ok) {
+            pageError.textContent = out.data.error || "Could not sign out.";
+            return;
+          }
+          window.location.href = "/login.html";
+        });
+      }
+      return true;
+    }
 
     const totalDisplay = document.getElementById("totalDisplay");
     const budgetForm = document.getElementById("budgetForm");
@@ -647,9 +675,16 @@
     const filterCategory = document.getElementById("filterCategory");
     const historyBody = document.getElementById("historyBody");
 
-    const today = new Date();
-    document.getElementById("expenseDate").valueAsDate = today;
-    budgetMonthInput.value = today.toISOString().slice(0, 7);
+    // toISOString() uses UTC, which is still yesterday before 8am in Taiwan
+    function localDateString(date) {
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${date.getFullYear()}-${month}-${day}`;
+    }
+
+    const today = localDateString(new Date());
+    document.getElementById("expenseDate").value = today;
+    budgetMonthInput.value = today.slice(0, 7);
 
     function formatNTD(value) {
       return "NT$ " + Number(value || 0).toLocaleString("en-US", {
@@ -694,9 +729,14 @@
       const month = budgetMonthInput.value;
       if (!month) return;
 
-      const res = await fetch(`/api/dashboard?month=${encodeURIComponent(month)}`);
-      const data = await res.json();
-      if (!res.ok) return;
+      const res = await api(`/api/dashboard?month=${encodeURIComponent(month)}`);
+      if (redirectIfSignedOut(res)) return;
+      if (month !== budgetMonthInput.value) return; // another month was picked while loading
+      if (!res.ok) {
+        pageError.textContent = res.data.error || "Could not load the dashboard.";
+        return;
+      }
+      const data = res.data;
 
       totalDisplay.textContent = formatNTD(data.totalAllTime);
 
@@ -719,39 +759,39 @@
           budgetStatus.textContent = `Overspent by ${formatNTD(Math.abs(b.remaining))} (${pct.toFixed(0)}% used)`;
         } else {
           budgetStatus.className = "status-note";
-          budgetStatus.style.color = "var(--navy-soft)";
           budgetStatus.textContent = `${pct.toFixed(0)}% of monthly budget used`;
         }
       } else {
         budgetBar.style.width = "0%";
         budgetBar.classList.remove("over");
         budgetStatus.className = "status-note";
-        budgetStatus.style.color = "var(--navy-soft)";
         budgetStatus.textContent = "No monthly budget set for this month yet.";
       }
 
       const c = data.coach;
-      safeDailyVal.textContent = `${formatNTD(c.safeToSpendDaily)} / day`;
-      daysLeftNote.textContent = `${c.daysRemaining} day(s) remaining · ${c.daysElapsed}/${c.daysInMonth} days elapsed`;
+      if (c.daysRemaining === 0) {
+        safeDailyVal.textContent = "—";
+        daysLeftNote.textContent = "This month has ended";
+      } else {
+        safeDailyVal.textContent = `${formatNTD(c.safeToSpendDaily)} / day`;
+        daysLeftNote.textContent = `${c.daysRemaining} day(s) remaining · ${c.daysElapsed}/${c.daysInMonth} days elapsed`;
+      }
 
       forecastVal.textContent = formatNTD(c.projectedMonthEnd);
-      forecastBadge.textContent = c.forecastStatus;
+      forecastBadge.textContent = c.forecastStatus.replace("_", " ");
       forecastBadge.className = `badge badge-${c.forecastStatus}`;
 
       if (c.forecastStatus === "RED") {
         forecastNote.className = "status-note over";
         forecastNote.textContent = `Projected to exceed budget by ${formatNTD(c.projectedOverspend)}`;
       } else if (c.forecastStatus === "YELLOW") {
-        forecastNote.className = "status-note";
-        forecastNote.style.color = "var(--warn-fg)";
+        forecastNote.className = "status-note warn";
         forecastNote.textContent = "Approaching your budget limit (90%–100% projected)";
       } else if (c.forecastStatus === "GREEN") {
-        forecastNote.className = "status-note";
-        forecastNote.style.color = "var(--ok-fg)";
+        forecastNote.className = "status-note ok";
         forecastNote.textContent = "On track—projected under 90% of budget";
       } else {
         forecastNote.className = "status-note";
-        forecastNote.style.color = "var(--navy-soft)";
         forecastNote.textContent = "Set a monthly budget to see forecast status";
       }
 
@@ -766,8 +806,14 @@
     async function loadExpenses() {
       const cat = filterCategory.value;
       const url = cat ? `/api/expenses?category=${encodeURIComponent(cat)}` : "/api/expenses";
-      const res = await fetch(url);
-      const rows = await res.json();
+      const res = await api(url);
+      if (redirectIfSignedOut(res)) return;
+      if (cat !== filterCategory.value) return; // another filter was picked while loading
+      if (!res.ok) {
+        pageError.textContent = res.data.error || "Could not load expenses.";
+        return;
+      }
+      const rows = res.data;
 
       historyBody.textContent = "";
       if (rows.length === 0) {
@@ -810,9 +856,16 @@
       }
     }
 
-    async function deleteExpense(id) {
-      await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+    async function refresh() {
+      pageError.textContent = "";
       await Promise.all([loadDashboard(), loadExpenses()]);
+    }
+
+    async function deleteExpense(id) {
+      const res = await api(`/api/expenses/${id}`, "DELETE");
+      if (redirectIfSignedOut(res)) return;
+      await refresh();
+      if (!res.ok) pageError.textContent = res.data.error || "Could not delete expense.";
     }
 
     budgetForm.addEventListener("submit", async (e) => {
@@ -824,24 +877,19 @@
         amount: parseFloat(budgetAmountInput.value)
       };
 
-      const res = await fetch("/api/budget", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json();
+      const res = await api("/api/budget", "PUT", payload);
+      if (redirectIfSignedOut(res)) return;
       if (!res.ok) {
-        budgetError.textContent = data.error || "Could not save budget.";
+        budgetError.textContent = res.data.error || "Could not save budget.";
         return;
       }
 
-      await loadDashboard();
+      await refresh();
     });
 
     budgetMonthInput.addEventListener("change", () => {
       budgetAmountInput.value = "";
-      loadDashboard();
+      refresh();
     });
 
     expenseForm.addEventListener("submit", async (e) => {
@@ -855,27 +903,23 @@
         amount: parseFloat(document.getElementById("amount").value)
       };
 
-      const res = await fetch("/api/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json();
+      const res = await api("/api/expenses", "POST", payload);
+      if (redirectIfSignedOut(res)) return;
       if (!res.ok) {
-        formError.textContent = data.error || "Could not save expense.";
+        formError.textContent = res.data.error || "Could not save expense.";
         return;
       }
 
       document.getElementById("description").value = "";
       document.getElementById("amount").value = "";
-      await Promise.all([loadDashboard(), loadExpenses()]);
+      await refresh();
     });
 
-    filterCategory.addEventListener("change", loadExpenses);
+    filterCategory.addEventListener("change", refresh);
 
-    loadDashboard();
-    loadExpenses();
+    initUserHeader().then((ready) => {
+      if (ready) refresh();
+    });
 </script>
 </body>
 </html>

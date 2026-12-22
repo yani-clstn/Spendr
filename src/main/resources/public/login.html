@@ -81,6 +81,7 @@
     <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
 </footer>
 
+<script src="/api.js"></script>
 <script>
     const loginForm = document.getElementById("loginForm");
     const loginError = document.getElementById("loginError");
@@ -96,22 +97,16 @@
 
       const payload = {
         email: document.getElementById("email").value.trim(),
-        password: document.getElementById("password").value
+        password: document.getElementById("password").value,
+        remember: document.getElementById("rememberMe").checked
       };
 
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json();
+      const res = await api("/api/auth/login", "POST", payload);
       if (!res.ok) {
-        loginError.textContent = data.error || "Sign in failed.";
+        loginError.textContent = res.data.error || "Sign in failed.";
         return;
       }
 
-      localStorage.setItem("spendr_user", JSON.stringify(data.user));
       window.location.href = "/index.html";
     });
 </script>

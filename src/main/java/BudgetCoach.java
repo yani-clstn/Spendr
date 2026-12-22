@@ -1,7 +1,6 @@
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.Map;
-import java.util.Set;
+import java.time.temporal.ChronoUnit;
 
 public class BudgetCoach {
 
@@ -18,45 +17,51 @@ public class BudgetCoach {
             int noSpendStreakDays
     ) {}
 
-    public CoachResult analyze(String monthStr,
+    /** The last day of the month that has already happened: today, or month end for a past month. */
+    public static LocalDate referenceDate(YearMonth month, LocalDate today) {
+        LocalDate monthEnd = month.atEndOfMonth();
+        return today.isAfter(monthEnd) ? monthEnd : today;
+    }
+
+    /**
+     * @param monthSpent    everything recorded in the month, including later dates
+     * @param spentSoFar    the part of monthSpent dated on or before the reference date
+     * @param lastSpendDate latest expense on or before the reference date, or null if none
+     */
+    public CoachResult analyze(YearMonth month,
                                double budget,
                                double monthSpent,
-                               Map<LocalDate, Double> dailyTotals,
+                               double spentSoFar,
+                               LocalDate lastSpendDate,
                                LocalDate today) {
-        YearMonth ym = YearMonth.parse(monthStr);
-        int daysInMonth = ym.lengthOfMonth();
+        int daysInMonth = month.lengthOfMonth();
+        YearMonth currentMonth = YearMonth.from(today);
 
-        LocalDate referenceDate;
         int daysElapsed;
-        if (YearMonth.from(today).equals(ym)) {
-            referenceDate = today;
+        int daysRemaining;
+        if (month.equals(currentMonth)) {
             daysElapsed = today.getDayOfMonth();
-        } else if (today.isAfter(ym.atEndOfMonth())) {
-            referenceDate = ym.atEndOfMonth();
+            daysRemaining = daysInMonth - daysElapsed + 1; // today can still be spent on
+        } else if (month.isBefore(currentMonth)) {
             daysElapsed = daysInMonth;
+            daysRemaining = 0;
         } else {
-            // Future month relative to today
-            referenceDate = ym.atDay(1);
             daysElapsed = 0;
+            daysRemaining = daysInMonth;
         }
 
-        int daysRemaining = YearMonth.from(today).equals(ym)
-                ? Math.max(1, daysInMonth - today.getDayOfMonth() + 1)
-                : (today.isAfter(ym.atEndOfMonth()) ? 1 : daysInMonth);
-
         double remainingBudget = budget - monthSpent;
-        double safeToSpendDaily = (budget > 0 && remainingBudget > 0)
+        double safeToSpendDaily = (remainingBudget > 0 && daysRemaining > 0)
                 ? remainingBudget / daysRemaining
                 : 0.0;
 
-        double projectedMonthEnd = (daysElapsed > 0)
-                ? (monthSpent / daysElapsed) * daysInMonth
-                : 0.0;
+        // Only past spending sets the daily pace. Later-dated expenses are added once.
+        double pace = (daysElapsed > 0) ? spentSoFar / daysElapsed : 0.0;
+        double plannedLater = monthSpent - spentSoFar;
+        double projectedMonthEnd = Money.round(pace * daysInMonth + plannedLater);
 
-        double forecastRatio = (budget > 0) ? (projectedMonthEnd / budget) : 0.0;
-        double projectedOverspend = (budget > 0 && projectedMonthEnd > budget)
-                ? (projectedMonthEnd - budget)
-                : 0.0;
+        double forecastRatio = (budget > 0) ? projectedMonthEnd / budget : 0.0;
+        double projectedOverspend = (budget > 0) ? Math.max(0.0, projectedMonthEnd - budget) : 0.0;
 
         String forecastStatus;
         if (budget <= 0) {
@@ -69,51 +74,22 @@ public class BudgetCoach {
             forecastStatus = "RED";
         }
 
-        int streak = calculateNoSpendStreak(ym, referenceDate, dailyTotals);
+        int streak = 0;
+        if (daysElapsed > 0 && lastSpendDate != null) {
+            streak = (int) ChronoUnit.DAYS.between(lastSpendDate, referenceDate(month, today));
+        }
 
         return new CoachResult(
-                monthStr,
+                month.toString(),
                 daysInMonth,
                 daysElapsed,
                 daysRemaining,
-                round2(safeToSpendDaily),
-                round2(projectedMonthEnd),
-                round4(forecastRatio),
-                round2(projectedOverspend),
+                Money.round(safeToSpendDaily),
+                projectedMonthEnd,
+                Math.round(forecastRatio * 10000.0) / 10000.0,
+                Money.round(projectedOverspend),
                 forecastStatus,
                 streak
         );
-    }
-
-    private int calculateNoSpendStreak(YearMonth ym, LocalDate referenceDate, Map<LocalDate, Double> dailyTotals) {
-        if (dailyTotals == null || dailyTotals.isEmpty()) {
-            return 0;
-        }
-        if (YearMonth.from(referenceDate).isBefore(ym)) {
-            return 0;
-        }
-
-        Set<LocalDate> spentDays = dailyTotals.keySet();
-        LocalDate earliestTracked = spentDays.stream().min(LocalDate::compareTo).orElse(referenceDate);
-
-        int streak = 0;
-        LocalDate cursor = referenceDate;
-        while (!cursor.isBefore(earliestTracked)) {
-            double spentOnDay = dailyTotals.getOrDefault(cursor, 0.0);
-            if (spentOnDay > 0.0) {
-                break;
-            }
-            streak++;
-            cursor = cursor.minusDays(1);
-        }
-        return streak;
-    }
-
-    private double round2(double val) {
-        return Math.round(val * 100.0) / 100.0;
-    }
-
-    private double round4(double val) {
-        return Math.round(val * 10000.0) / 10000.0;
     }
 }

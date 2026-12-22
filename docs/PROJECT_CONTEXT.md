@@ -63,11 +63,11 @@ Inspired by the SM-2 spaced repetition algorithm used in the team's other projec
 
 | Feature | Algorithm |
 |---|---|
-| Safe-to-Spend Daily Allowance | (Budget − Total spent) / Days left in month |
-| Month-End Forecast | (Total spent / Days elapsed) × Days in month |
+| Safe-to-Spend Daily Allowance | (Budget − Total spent) / Days left in month, counting today. Not shown for past months |
+| Month-End Forecast | (Spent up to today / Days elapsed) × Days in month + expenses already dated later in the month |
 | Unusual Spending Alert | Flag amount > category mean + 2 standard deviations (needs at least 5 records in that category) |
 | Auto-Categorize | Keyword matching on description (e.g., "milk tea" → Food, "bus" → Transportation) |
-| No-Spend Streak | Count consecutive days with zero expenses |
+| No-Spend Streak | Days since the last expense, including expenses from earlier months |
 | Savings Goal Planner | (Goal − Saved) / Daily saving = days to reach goal |
 
 **Core scope:** Safe-to-Spend, Month-End Forecast, No-Spend Streak. The other three are optional if time allows.
@@ -96,18 +96,25 @@ Edit expense, monthly reports, charts, search, login/registration, CSV export.
 
 ## 4. Database design (SQLite, file `expenses.db`)
 
+**users**: id, name, email (unique), password_hash, salt, created_at, is_guest (0 or 1). Passwords are stored as salted PBKDF2 hashes.
+
+**sessions**: token_hash (PK), user_id, expires_at (Unix seconds). The browser holds the random token in an HttpOnly cookie; the database stores only its SHA-256 hash.
+
 **expenses**
 | Field | Type | Notes |
 |---|---|---|
 | id | INTEGER PK AUTOINCREMENT | |
 | expense_date | TEXT | YYYY-MM-DD |
-| category | TEXT | |
+| category | TEXT | one of the six categories |
 | description | TEXT | |
-| amount | REAL | |
+| amount | REAL | rounded to 2 decimals |
+| user_id | INTEGER | owner, references users(id) |
 
 Planned additions: `source` (manual, receipt, screenshot, paste, import) and `reference_no` columns.
 
-**budgets** (planned): id, month (TEXT, YYYY-MM), amount (REAL)
+**budgets**: id, month (TEXT, YYYY-MM), amount (REAL), user_id. One budget per user per month.
+
+Older `expenses.db` files are upgraded when the server starts. Records from before accounts were separated go to the oldest account, or to the first account created if there is none.
 
 **savings_goals** (planned): id, goal_name, target_amount, saved_amount, daily_saving
 
@@ -115,15 +122,22 @@ Planned additions: `source` (manual, receipt, screenshot, paste, import) and `re
 
 ## 5. API (current and planned)
 
+Every error is returned as `{error}`. All expense, budget, total, and dashboard endpoints need a session (401 without one) and only use that user's records.
+
 | Method | Endpoint | Status |
 |---|---|---|
 | GET | `/api/health` | done |
-| POST | `/api/expenses` | done (validates input, returns 400 with `{error}`) |
+| POST | `/api/auth/signup` | done (signs in; a guest keeps their records) |
+| POST | `/api/auth/login` | done (`remember: true` keeps the session for 30 days) |
+| POST | `/api/auth/guest` | done (starts a separate guest session) |
+| POST | `/api/auth/logout` | done |
+| GET | `/api/auth/me` | done (the signed-in user) |
+| POST | `/api/expenses` | done |
 | GET | `/api/expenses?category=` | done |
-| GET | `/api/total` | done |
 | DELETE | `/api/expenses/{id}` | done |
-| PUT | `/api/budget` | planned |
-| GET | `/api/dashboard` | planned (totals, remaining budget, category summary, coach results) |
+| GET | `/api/total` | done |
+| GET, PUT | `/api/budget` | done |
+| GET | `/api/dashboard?month=` | done (totals, budget, category summary, coach results) |
 | POST | `/api/goals` | planned |
 | GET | `/api/suggest-category?text=` | planned |
 | POST | `/api/receipts/scan`, `/api/import` | planned |
@@ -145,139 +159,17 @@ Planned additions: `source` (manual, receipt, screenshot, paste, import) and `re
 (IntelliJ shows yellow vulnerability warnings for some transitive versions. They are not blocking. Consider upgrading versions later.)
 
 **Files:**
-- `src/main/java/Main.java`: Javalin server (no `package` line; an auto-generated duplicate `Main` inside a `spendr` package must be deleted to avoid two `Main` classes)
-- `src/main/resources/public/index.html`: single-page frontend (blue theme)
+- `src/main/java/Main.java`: Javalin server, routes, and error handling
+- `src/main/java/Database.java`: connection, tables, and upgrade of older databases
+- `src/main/java/AuthStore.java`: signup, login, and guest users
+- `src/main/java/SessionStore.java`: session tokens
+- `src/main/java/FinanceStore.java`: expenses, budgets, and category totals
+- `src/main/java/BudgetCoach.java`: Safe-to-Spend, Month-End Forecast, and No-Spend Streak
+- `src/main/java/Money.java`: amount rounding and validation
+- `src/main/resources/public/`: `index.html` (dashboard), `login.html`, `signup.html`, `guest.html`, `auth.css`, and `api.js` (shared request helper)
 - `.gitignore` includes `.idea/`, `target/`, `*.db`
 
-**Verified working:** the starter version (health endpoint plus static page) ran at `http://localhost:7070` and showed "Spendr is running! Server: ok".
-
-**Provided but not yet confirmed by the user:** the add/list/delete expense feature (code below) and the full `index.html` page that uses it (form, total card, history table with category filter and delete button, all using `fetch`).
-
-### Current `Main.java`
-
-```java
-import io.javalin.Javalin;
-import io.javalin.http.staticfiles.Location;
-import java.sql.*;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-public class Main {
-
-    public record Expense(Integer id, String expenseDate, String category,
-                          String description, double amount) {}
-
-    private static final String DB = "jdbc:sqlite:expenses.db";
-
-    public static void main(String[] args) throws Exception {
-        createDatabase();
-
-        Javalin app = Javalin.create(config -> {
-            config.staticFiles.add("/public", Location.CLASSPATH);
-        }).start(7070);
-
-        app.get("/api/health", ctx -> ctx.json(Map.of("status", "ok")));
-
-        // Add an expense
-        app.post("/api/expenses", ctx -> {
-            Expense e = ctx.bodyAsClass(Expense.class);
-
-            String error = validate(e);
-            if (error != null) {
-                ctx.status(400).json(Map.of("error", error));
-                return;
-            }
-
-            String sql = "INSERT INTO expenses (expense_date, category, description, amount) VALUES (?, ?, ?, ?)";
-            try (Connection con = DriverManager.getConnection(DB);
-                 PreparedStatement ps = con.prepareStatement(sql)) {
-                ps.setString(1, e.expenseDate());
-                ps.setString(2, e.category());
-                ps.setString(3, e.description().trim());
-                ps.setDouble(4, e.amount());
-                ps.executeUpdate();
-            }
-            ctx.status(201).json(Map.of("message", "Expense added"));
-        });
-
-        // List all expenses (optional ?category=Food filter)
-        app.get("/api/expenses", ctx -> {
-            String category = ctx.queryParam("category");
-            String sql = "SELECT * FROM expenses "
-                    + (category != null && !category.isBlank() ? "WHERE category = ? " : "")
-                    + "ORDER BY expense_date DESC, id DESC";
-
-            List<Expense> list = new ArrayList<>();
-            try (Connection con = DriverManager.getConnection(DB);
-                 PreparedStatement ps = con.prepareStatement(sql)) {
-                if (category != null && !category.isBlank()) {
-                    ps.setString(1, category);
-                }
-                ResultSet rs = ps.executeQuery();
-                while (rs.next()) {
-                    list.add(new Expense(
-                            rs.getInt("id"),
-                            rs.getString("expense_date"),
-                            rs.getString("category"),
-                            rs.getString("description"),
-                            rs.getDouble("amount")));
-                }
-            }
-            ctx.json(list);
-        });
-
-        // Total spending
-        app.get("/api/total", ctx -> {
-            try (Connection con = DriverManager.getConnection(DB);
-                 Statement st = con.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT COALESCE(SUM(amount), 0) FROM expenses")) {
-                ctx.json(Map.of("total", rs.getDouble(1)));
-            }
-        });
-
-        // Delete an expense
-        app.delete("/api/expenses/{id}", ctx -> {
-            int id = Integer.parseInt(ctx.pathParam("id"));
-            try (Connection con = DriverManager.getConnection(DB);
-                 PreparedStatement ps = con.prepareStatement("DELETE FROM expenses WHERE id = ?")) {
-                ps.setInt(1, id);
-                ps.executeUpdate();
-            }
-            ctx.json(Map.of("message", "Expense deleted"));
-        });
-    }
-
-    private static String validate(Expense e) {
-        try {
-            LocalDate.parse(e.expenseDate());
-        } catch (Exception ex) {
-            return "Invalid date. Use YYYY-MM-DD.";
-        }
-        if (e.category() == null || e.category().isBlank()) return "Category is required.";
-        if (e.description() == null || e.description().isBlank()) return "Description is required.";
-        if (!Double.isFinite(e.amount()) || e.amount() <= 0) return "Amount must be greater than 0.";
-        return null;
-    }
-
-    private static void createDatabase() throws SQLException {
-        try (Connection con = DriverManager.getConnection(DB);
-             Statement st = con.createStatement()) {
-            st.execute("CREATE TABLE IF NOT EXISTS expenses ("
-                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                    + "expense_date TEXT NOT NULL,"
-                    + "category TEXT NOT NULL,"
-                    + "description TEXT NOT NULL,"
-                    + "amount REAL NOT NULL)");
-            System.out.println("Database ready.");
-        }
-    }
-}
-```
-
-### Frontend (`index.html`) summary
-Single HTML file with inline CSS (blue variables `--navy`, `--ocean`, `--sky`, `--bg`) and inline JS. It shows a total card, an add-expense form (date, category select, description, amount), and a history table with a category filter and a delete button per row. It calls `/api/total`, `/api/expenses` (GET with optional `?category=`, POST), and `DELETE /api/expenses/{id}`. Table cells are filled with `textContent` (not `innerHTML`) to avoid injecting HTML.
+**Done:** core features 1 to 6 in section 3, the three core Budget Coach features, accounts, and Guest Mode.
 
 ### Git state
 - Local branch renamed from `master` to **`main`**, pushed to `origin` over **HTTPS** (`https://github.com/yani-clstn/Spendr.git`). An earlier SSH remote failed with "Permission denied (publickey)", which was fixed by switching the remote URL to HTTPS.
@@ -288,13 +180,9 @@ Single HTML file with inline CSS (blue variables `--navy`, `--ocean`, `--sky`, `
 
 ## 7. Next steps (suggested order)
 
-1. Confirm add/list/delete works in the browser (restart the server after code changes).
-2. **Monthly budget:** `budgets` table, `PUT /api/budget`, remaining-budget display, progress bar.
-3. **Smart Budget Coach (core):** Safe-to-Spend, Month-End Forecast with Green/Yellow/Red status, No-Spend Streak, exposed through a dashboard endpoint.
-4. Spending-by-category summary with progress bars.
-5. Optional coach features: unusual-spending alert, auto-categorize, savings goal.
-6. Receipt scanning (QR first, OCR fallback) and CSV/paste import, all through a confirm screen.
-7. Update the proposal document and slides to match what was actually built (the professor grades consistency).
+1. Optional coach features: unusual-spending alert, auto-categorize, savings goal.
+2. Receipt scanning (QR first, OCR fallback) and CSV/paste import, all through a confirm screen.
+3. Update the proposal document and slides to match what was actually built (the professor grades consistency).
 
 ---
 

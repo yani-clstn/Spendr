@@ -78,6 +78,7 @@
     <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
 </footer>
 
+<script src="/api.js"></script>
 <script>
     const signupForm = document.getElementById("signupForm");
     const signupError = document.getElementById("signupError");
@@ -92,19 +93,12 @@
         password: document.getElementById("password").value
       };
 
-      const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json();
+      const res = await api("/api/auth/signup", "POST", payload);
       if (!res.ok) {
-        signupError.textContent = data.error || "Could not create account.";
+        signupError.textContent = res.data.error || "Could not create account.";
         return;
       }
 
-      localStorage.setItem("spendr_user", JSON.stringify(data.user));
       window.location.href = "/index.html";
     });
 </script>
