@@ -56,12 +56,11 @@
                 </div>
             </div>
 
-            <a href="/index.html?guest=1" id="enterGuestBtn" class="submit-btn" style="display: block; text-align: center; text-decoration: none;">
-                Continue as Guest Student &rarr;
-            </a>
+            <button type="button" id="enterGuestBtn" class="submit-btn">Continue as Guest Student &rarr;</button>
+            <div class="error-msg" id="guestError"></div>
 
             <div class="switch-prompt">
-                Want to save your profile? <a href="/signup.html" class="text-link">Sign Up</a> or <a href="/login.html" class="text-link">Sign In</a>
+                Guest records last until you close the browser or sign in to another account. Want to keep them? <a href="/signup.html" class="text-link">Sign Up</a> and they move to your new account.
             </div>
         </div>
     </section>
@@ -72,9 +71,15 @@
     <span>Student Expense Tracker &amp; Smart Budget Coach (NTD)</span>
 </footer>
 
+<script src="/api.js"></script>
 <script>
-    document.getElementById("enterGuestBtn").addEventListener("click", () => {
-      localStorage.removeItem("spendr_user");
+    document.getElementById("enterGuestBtn").addEventListener("click", async () => {
+      const res = await api("/api/auth/guest", "POST");
+      if (!res.ok) {
+        document.getElementById("guestError").textContent = res.data.error || "Could not start Guest Mode.";
+        return;
+      }
+      window.location.href = "/index.html";
     });
 </script>
 </body>
