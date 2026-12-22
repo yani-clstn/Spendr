@@ -1,10 +1,12 @@
 # Spendr redesign
 
+Due: first week of January 2027.
+
 | Stage | Status |
 |---|---|
 | [Requirements](requirements.md) | Approved on 2026-12-22 |
 | [Design](design.md) | Approved on 2026-12-22 |
-| Tasks | Not started |
+| [Tasks](tasks.md) | Approved on 2026-12-22 |
 
 ## Decisions
 
@@ -16,6 +18,10 @@ These gaps were settled when the requirements were approved.
 - **Q4. Guest Mode.** It is out of scope for the redesign but already works. Decision: keep it unchanged.
 - **Q5. Weekly Summary Report.** It needs an email service. Decision: show it as "Coming later".
 
+## Waiting for
+- Exchange rates for PHP, USD and EUR, with their date and source. Needed for T21.
+
 ## Next steps
-1. Write the ordered task list.
-2. Start building with the first task.
+1. T1: tests and the latest `main`.
+2. T2: database upgrade.
+3. T3: split the routes.
