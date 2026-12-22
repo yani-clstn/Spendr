@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Budgets</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body data-page="budgets">
+<main class="page">
+    <div class="page-head">
+        <h1>Budgets</h1>
+        <p>Set monthly budget limits, track category allocations, and monitor student spending progress.</p>
+    </div>
+    <div class="error" id="pageError" role="alert"></div>
+    <p class="note" id="ratesNote"></p>
+    <p class="notice" id="notice" hidden></p>
+
+    <section class="card budget-top">
+        <div>
+            <div class="card-head" data-icon="target"><h2>Set Monthly Target</h2></div>
+            <form id="limitForm">
+                <div class="fields">
+                    <label class="field">Month<input type="month" id="month" required /></label>
+                    <label class="field">Target Budget Limit (NTD)<input type="number" id="limit" min="0.01" step="0.01" placeholder="e.g., 8000" required /></label>
+                    <button type="submit" class="btn btn-main">Save Limit</button>
+                </div>
+                <div class="error" id="limitError" role="alert"></div>
+            </form>
+            <div class="mini-stats">
+                <div class="mini-stat"><div class="label">Monthly Target Limit</div><div class="value" id="limitValue"></div><div class="note">Your spending cap</div></div>
+                <div class="mini-stat"><div class="label">Auto-Tracked Spent</div><div class="value" id="spentValue"></div><div class="note">From logged expenses</div></div>
+                <div class="mini-stat"><div class="label">Remaining Budget</div><div class="value" id="remainingValue"></div><div class="note">Limit minus spent</div></div>
+                <div class="mini-stat"><div class="label">Remaining Days</div><div class="value" id="daysValue"></div><div class="note" id="daysNote"></div></div>
+            </div>
+        </div>
+        <div class="donut">
+            <svg viewBox="0 0 120 120" role="img" id="donut">
+                <circle class="track" cx="60" cy="60" r="48" />
+                <circle class="fill" id="donutFill" cx="60" cy="60" r="48" pathLength="100" transform="rotate(-90 60 60)" />
+                <text class="percent" x="60" y="62" text-anchor="middle" id="donutPercent"></text>
+                <text class="used" x="60" y="77" text-anchor="middle">used</text>
+            </svg>
+            <div class="value" id="donutSpent"></div>
+            <p class="note" id="donutNote"></p>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Category Budgets &amp; Current Spending</h2>
+            <button type="button" class="btn" id="editCategories">Set Category Budgets</button>
+        </div>
+        <p class="note" id="allocation"></p>
+        <div id="categories" style="margin-top: 14px;"></div>
+    </section>
+</main>
+
+<dialog id="categoryDialog" aria-labelledby="categoryTitle">
+    <h2 id="categoryTitle">Set Category Budgets</h2>
+    <p class="note">Amounts are in NTD. Leave a category empty if it needs no budget.</p>
+    <form id="categoryForm" novalidate>
+        <div class="stack" id="categoryInputs" style="margin-top: 12px;"></div>
+        <p class="note" id="categoryTotal" style="margin-top: 12px;" aria-live="polite"></p>
+        <div class="error" id="categoryError" role="alert"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" id="categoryCancel">Cancel</button>
+            <button type="submit" class="btn btn-main">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/api.js"></script>
+<script src="/layout.js"></script>
+<script src="/money.js"></script>
+<script>
+    const monthInput = byId("month");
+    const categoryDialog = byId("categoryDialog");
+    const inputs = {};
+    let budget = null;
+
+    monthInput.value = localDateString().slice(0, 7);
+
+    for (const category of CATEGORIES) {
+      const input = el("input");
+      input.type = "number";
+      input.min = "0.01";
+      input.step = "0.01";
+      input.placeholder = "No budget";
+      input.addEventListener("input", showCategoryTotal);
+      inputs[category] = input;
+      byId("categoryInputs").append(el("label", "field", category, input));
+    }
+
+    async function load() {
+      const month = monthInput.value;
+      if (!month) return;
+      const res = await api(`/api/budget?month=${encodeURIComponent(month)}`);
+      if (redirectIfSignedOut(res)) return;
+      if (month !== monthInput.value) return; // another month was picked while loading
+      showError(res.ok ? null : res, "Could not load the budget.");
+      if (res.ok) show(res.data);
+    }
+
+    function show(data) {
+      budget = data;
+      const hasLimit = data.budget > 0;
+      byId("notice").hidden = !data.notice;
+      byId("notice").textContent = data.notice || "";
+      byId("limit").value = hasLimit ? data.budget : "";
+      byId("limitValue").textContent = hasLimit ? formatMoney(data.budget) : "Not set";
+      byId("spentValue").textContent = formatMoney(data.spent);
+      byId("remainingValue").textContent = hasLimit ? formatMoney(data.remaining) : "—";
+      byId("remainingValue").classList.toggle("over", data.overspent);
+      byId("daysValue").textContent = data.daysRemaining;
+      byId("daysNote").textContent = `in ${monthTitle(data.month)}`;
+
+      byId("donutPercent").textContent = hasLimit ? `${data.percentUsed}%` : "—";
+      byId("donut").setAttribute("aria-label", hasLimit ? `${data.percentUsed}% of the budget used` : "No budget set");
+      byId("donutFill").setAttribute("stroke-dasharray", `${hasLimit ? Math.min(100, data.percentUsed) : 0} 100`);
+      byId("donutFill").classList.toggle("high", data.percentUsed >= 90);
+      byId("donutSpent").textContent = `${formatMoney(data.spent)} Spent`;
+      if (!hasLimit) {
+        byId("donutNote").textContent = "No budget set";
+      } else if (data.overspent) {
+        byId("donutNote").textContent = `${formatMoney(-data.remaining)} over the ${formatMoney(data.budget)} budget limit`;
+      } else {
+        byId("donutNote").textContent = `${formatMoney(data.remaining)} Remaining of ${formatMoney(data.budget)} budget limit`;
+      }
+
+      byId("editCategories").disabled = !hasLimit;
+      byId("allocation").textContent = hasLimit
+        ? `Allocated ${formatMoney(data.allocated)} · Unallocated ${formatMoney(data.unallocated)}`
+        : "Set a monthly limit first to add category budgets.";
+      byId("categories").replaceChildren(...data.categories.map((c) => {
+        const row = el("div", "category-row");
+        if (c.budget === null) {
+          row.append(el("div", "category-top", el("span", "", c.category)),
+            el("div", "note", `${formatMoney(c.spent)} spent · no budget`));
+        } else {
+          const colour = c.level === "HIGH" ? "over" : c.level === "WARN" ? "warn" : "";
+          row.append(el("div", "category-top", el("span", "", c.category), el("span", colour, `${c.percent}% used`)),
+            progressBar(c.percent, c.level, `${c.category} budget used`),
+            el("div", "note", `${formatMoney(c.spent)} spent of ${formatMoney(c.budget)} budget`));
+        }
+        return row;
+      }));
+    }
+
+    byId("limitForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      byId("limitError").textContent = "";
+      const res = await api("/api/budget", "PUT", { month: monthInput.value, amount: parseFloat(byId("limit").value) });
+      if (redirectIfSignedOut(res)) return;
+      if (res.ok) show(res.data);
+      else byId("limitError").textContent = res.data.error || "Could not save the limit.";
+    });
+
+    monthInput.addEventListener("change", () => {
+      byId("limitError").textContent = "";
+      load();
+    });
+
+    function categoryTotal() {
+      const total = Object.values(inputs).reduce((sum, input) => sum + (parseFloat(input.value) || 0), 0);
+      return Math.round(total * 100) / 100;
+    }
+
+    function showCategoryTotal() {
+      const left = Math.round((budget.budget - categoryTotal()) * 100) / 100;
+      const text = byId("categoryTotal");
+      text.textContent = left >= 0
+        ? `Unallocated: ${formatIn("NTD", left)} of ${formatIn("NTD", budget.budget)}`
+        : `${formatIn("NTD", -left)} over the monthly limit of ${formatIn("NTD", budget.budget)}`;
+      text.classList.toggle("over", left < 0);
+    }
+
+    byId("editCategories").addEventListener("click", () => {
+      for (const c of budget.categories) inputs[c.category].value = c.budget ?? "";
+      byId("categoryError").textContent = "";
+      showCategoryTotal();
+      categoryDialog.showModal();
+    });
+    byId("categoryCancel").addEventListener("click", () => categoryDialog.close());
+
+    byId("categoryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const amounts = {};
+      for (const [category, input] of Object.entries(inputs)) {
+        if (input.validity.badInput) {
+          byId("categoryError").textContent = `${category} budget is not a number.`;
+          return;
+        }
+        amounts[category] = input.value === "" ? null : parseFloat(input.value);
+      }
+      const res = await api("/api/budget/categories", "PUT", { month: budget.month, amounts });
+      if (redirectIfSignedOut(res)) return;
+      if (!res.ok) {
+        byId("categoryError").textContent = res.data.error || "Could not save category budgets.";
+        return;
+      }
+      categoryDialog.close();
+      show(res.data);
+    });
+
+    startPage().then((user) => {
+      if (user) load();
+    });
+</script>
+</body>
+</html>

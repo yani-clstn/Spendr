@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Expenses</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body data-page="expenses">
+<main class="page">
+    <div class="page-head">
+        <h1>Expenses</h1>
+        <p>Log your daily expenses to track your expense history.</p>
+    </div>
+    <div class="error" id="pageError" role="alert"></div>
+    <p class="note" id="ratesNote"></p>
+
+    <div class="currency-bar" id="currencyBar"></div>
+
+    <section class="card">
+        <h2 class="card-head">Add Expense</h2>
+        <form id="addForm">
+            <div class="fields">
+                <label class="field">Date<input type="date" name="expenseDate" required /></label>
+                <label class="field">Category<select name="category" required></select></label>
+                <label class="field">Description<input type="text" name="description" maxlength="200" placeholder="e.g., Milk tea" required /></label>
+                <label class="field">Amount (NTD)<input type="number" name="amount" min="0.01" step="0.01" required /></label>
+                <button type="submit" class="btn btn-main">Log Expense</button>
+            </div>
+            <div class="error" role="alert"></div>
+        </form>
+    </section>
+
+    <div class="toolbar">
+        <input type="search" class="search" id="search" placeholder="Search descriptions" aria-label="Search descriptions" />
+        <select id="category" aria-label="Category"></select>
+        <select id="range" aria-label="Dates">
+            <option value="">All dates</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="lastMonth">Last month</option>
+        </select>
+        <span id="refresh"></span>
+    </div>
+
+    <section class="card row-small" aria-live="polite">
+        <div><div class="label">Total Expenses</div><div class="value" id="total"></div></div>
+        <div><div class="label">Total Transactions</div><div class="value" id="count"></div></div>
+        <div><div class="label">Top Category</div><div class="value" id="top"></div></div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-head">Expense History</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Date</th><th>Time</th><th>Category</th><th>Description</th><th class="num">Amount</th><th class="num">Actions</th></tr>
+                </thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </div>
+        <p class="empty" id="empty" hidden></p>
+    </section>
+</main>
+
+<dialog id="editDialog" aria-labelledby="editTitle">
+    <h2 id="editTitle">Edit Expense</h2>
+    <form id="editForm">
+        <div class="stack">
+            <label class="field">Date<input type="date" name="expenseDate" required /></label>
+            <label class="field">Category<select name="category" required></select></label>
+            <label class="field">Description<input type="text" name="description" maxlength="200" required /></label>
+            <label class="field">Amount (NTD)<input type="number" name="amount" min="0.01" step="0.01" required /></label>
+        </div>
+        <div class="error" role="alert"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" id="editCancel">Cancel</button>
+            <button type="submit" class="btn btn-main">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/api.js"></script>
+<script src="/layout.js"></script>
+<script src="/money.js"></script>
+<script>
+    const addForm = byId("addForm");
+    const editForm = byId("editForm");
+    const editDialog = byId("editDialog");
+    let latest = null; // the last response, kept so a currency change needs no request
+    let request = 0;
+    let editingId = null;
+
+    fillCategories(addForm.category);
+    fillCategories(editForm.category);
+    fillCategories(byId("category"), "All categories");
+    addForm.expenseDate.value = localDateString();
+
+    function timeText(time) {
+      if (!time) return "—";
+      const [hour, minute] = time.split(":");
+      return `${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`;
+    }
+
+    async function load() {
+      const thisRequest = ++request;
+      const query = new URLSearchParams({ q: byId("search").value, category: byId("category").value, range: byId("range").value });
+      const res = await api(`/api/expenses?${query}`);
+      if (redirectIfSignedOut(res)) return;
+      if (thisRequest !== request) return; // a newer search is running
+      showError(res.ok ? null : res, "Could not load expenses.");
+      if (!res.ok) return;
+      latest = res.data;
+      show();
+    }
+
+    function show() {
+      if (!latest) return;
+      const { items, summary } = latest;
+      byId("total").replaceChildren(moneyCell(summary.total));
+      byId("count").textContent = summary.count;
+      byId("top").textContent = summary.topCategory ? `${summary.topCategory} (${summary.topPercent}%)` : "—";
+
+      byId("rows").replaceChildren(...items.map((item) => el("tr", "",
+        el("td", "nowrap", item.expenseDate),
+        el("td", "nowrap", timeText(item.expenseTime)),
+        el("td", "", item.category),
+        el("td", "wide", item.description, item.recurring ? el("span", "second-amount", "Recurring") : null),
+        el("td", "num", moneyCell(item.amount)),
+        el("td", "num", iconButton("edit", `Edit ${item.description}`, () => openEdit(item)),
+          iconButton("trash", `Delete ${item.description}`, () => remove(item))))));
+
+      const filtered = byId("search").value || byId("category").value || byId("range").value;
+      byId("empty").hidden = items.length > 0;
+      byId("empty").textContent = filtered ? "No expenses match your search." : "No expenses yet. Log your first one above.";
+    }
+
+    function readForm(form) {
+      return {
+        expenseDate: form.expenseDate.value,
+        category: form.category.value,
+        description: form.description.value.trim(),
+        amount: parseFloat(form.amount.value)
+      };
+    }
+
+    /** Sends the form. Returns true when it was saved. */
+    async function submit(form, url, method) {
+      const error = form.querySelector(".error");
+      const button = form.querySelector("[type=submit]");
+      error.textContent = "";
+      button.disabled = true;
+      const res = await api(url, method, readForm(form));
+      button.disabled = false;
+      if (redirectIfSignedOut(res)) return false;
+      if (!res.ok) error.textContent = res.data.error || "Could not save the expense.";
+      return res.ok;
+    }
+
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!(await submit(addForm, "/api/expenses", "POST"))) return;
+      addForm.description.value = "";
+      addForm.amount.value = "";
+      load();
+    });
+
+    function openEdit(item) {
+      editingId = item.id;
+      editForm.querySelector(".error").textContent = "";
+      for (const name of ["expenseDate", "category", "description", "amount"]) editForm[name].value = item[name];
+      editDialog.showModal();
+    }
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!(await submit(editForm, `/api/expenses/${editingId}`, "PUT"))) return;
+      editDialog.close();
+      load();
+    });
+    byId("editCancel").addEventListener("click", () => editDialog.close());
+
+    async function remove(item) {
+      if (!(await confirmDialog("Delete this expense?", `${item.description}, ${formatMoney(item.amount)} on ${item.expenseDate}`, "Delete"))) return;
+      const res = await api(`/api/expenses/${item.id}`, "DELETE");
+      if (redirectIfSignedOut(res)) return;
+      await load();
+      if (!res.ok) showError(res, "Could not delete the expense.");
+    }
+
+    byId("search").addEventListener("input", load);
+    byId("category").addEventListener("change", load);
+    byId("range").addEventListener("change", load);
+
+    startPage().then((user) => {
+      if (!user) return;
+      byId("refresh").append(iconButton("refresh", "Refresh", load));
+      drawCurrencyBar(byId("currencyBar"), show);
+      load();
+    });
+</script>
+</body>
+</html>

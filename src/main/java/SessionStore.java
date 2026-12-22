@@ -62,6 +62,11 @@ public class SessionStore {
         }
     }
 
+    /** Signs out every other device. */
+    public void deleteOthers(int userId, String token) throws Exception {
+        Database.update("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", userId, hash(token));
+    }
+
     private String hash(String token) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
         return Base64.getEncoder().encodeToString(digest);

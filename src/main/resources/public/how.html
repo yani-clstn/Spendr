@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — How It Works</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body data-page="how">
+<main class="page">
+    <div class="page-head">
+        <h1>How It Works</h1>
+        <p>The formulas behind the Smart Budget Coach.</p>
+    </div>
+    <div class="error" id="pageError" role="alert"></div>
+    <section class="card stack">
+        <h2>Safe to Spend</h2>
+        <p>(monthly budget − total spent) ÷ days left in the month, counting today</p>
+        <p class="note">Example: NT$ 3,750 left with 18 days to go is NT$ 208.33 a day.</p>
+    </section>
+    <section class="card stack">
+        <h2>Month-End Forecast</h2>
+        <p>(everyday spending up to today ÷ days elapsed) × days in the month, plus recurring bills and expenses already dated later this month</p>
+        <p class="note">Example: on day 10 of 30, NT$ 1,000 spent and NT$ 3,000 recorded for the 25th gives NT$ 3,000 + NT$ 3,000 = NT$ 6,000.</p>
+        <p>Each recurring bill counts once, whether it is logged or still due this month. Paying rent on the 1st does not raise your daily pace.</p>
+        <p>Green is below 90% of the budget, Yellow is 90% to 100%, and Red is above 100%.</p>
+    </section>
+    <section class="card stack">
+        <h2>Pacing</h2>
+        <p>(budget − forecast) ÷ budget. A positive result is under the target and a negative one is over it.</p>
+    </section>
+    <section class="card stack">
+        <h2>No-Spend Streak</h2>
+        <p>Days in a row without an expense, counted from your first logged expense. Recurring bills count as expenses.</p>
+    </section>
+    <section class="card stack">
+        <h2>Spending Velocity and Weekly Peak</h2>
+        <p>Velocity compares the last 7 days with the 7 days before. The weekly peak is the weekday with the highest average over the last 8 weeks. Both need 14 days of data.</p>
+    </section>
+</main>
+
+<script src="/api.js"></script>
+<script src="/layout.js"></script>
+<script src="/money.js"></script>
+<script>
+    startPage();
+</script>
+</body>
+</html>

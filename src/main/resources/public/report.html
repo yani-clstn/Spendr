@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Monthly Report</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body data-page="report">
+<style>
+    @page { size: A4; margin: 16mm; }
+    body { background: #ffffff; }
+    .page { margin: 0 auto; max-width: 820px; }
+    .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .figures .value { font-size: 1.15rem; }
+    tr { break-inside: avoid; }
+    @media (max-width: 600px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media print {
+      .no-print { display: none; }
+      .page { padding: 0; }
+      .table-wrap { overflow: visible; }
+    }
+</style>
+<main class="page">
+    <div class="actions no-print">
+        <a href="/settings.html">Back to Settings</a>
+        <button type="button" class="btn btn-main" id="print">Print or Save as PDF</button>
+    </div>
+    <div class="error" id="pageError" role="alert"></div>
+    <div class="page-head">
+        <h1 id="title">Monthly Report</h1>
+        <p id="student"></p>
+    </div>
+    <p class="note" id="ratesNote"></p>
+    <div class="figures" id="figures"></div>
+    <section>
+        <h2>Spending by Category</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Category</th><th class="num">Spent</th><th class="num">Budget</th><th class="num">Used</th></tr></thead>
+            <tbody id="categories"></tbody>
+        </table></div>
+    </section>
+    <section>
+        <h2>Expenses</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table></div>
+        <p class="empty" id="empty" hidden>No expenses this month.</p>
+    </section>
+</main>
+
+<script src="/api.js"></script>
+<script src="/layout.js"></script>
+<script src="/money.js"></script>
+<script>
+    byId("print").addEventListener("click", () => window.print());
+
+    async function load() {
+      const month = new URLSearchParams(window.location.search).get("month") || localDateString().slice(0, 7);
+      const res = await api(`/api/report?month=${encodeURIComponent(month)}`);
+      if (redirectIfSignedOut(res)) return;
+      if (!res.ok) {
+        showError(res, "Could not load the report.");
+        return;
+      }
+      await loadMoney();
+      const { name, budget, coach, streak, expenses } = res.data;
+      const hasBudget = budget.budget > 0;
+      const ended = budget.daysRemaining === 0;
+      document.title = `Spendr report ${budget.month}`; // browsers suggest this as the file name
+      byId("title").textContent = `${monthTitle(budget.month)} Report`;
+      byId("student").textContent = `${name} · Created ${localDateString()}`;
+      const figures = [
+        ["Spent", formatMoney(budget.spent)],
+        ["Budget", hasBudget ? formatMoney(budget.budget) : "Not set"],
+        ["Remaining", hasBudget ? formatMoney(budget.remaining) : "—"],
+        ended ? ["Transactions", expenses.length] : ["Forecast", hasBudget ? formatMoney(coach.projectedMonthEnd) : "—"],
+        ["Average per day", formatMoney(coach.averageDaily)],
+        ["Best no-spend streak", `${streak.best} ${streak.best === 1 ? "day" : "days"}`]
+      ];
+      byId("figures").replaceChildren(...figures.map(([label, value]) =>
+        el("div", "", el("div", "label", label), el("div", "value", String(value)))));
+      byId("categories").replaceChildren(...budget.categories.map((c) => el("tr", "", el("td", "", c.category),
+        el("td", "num", formatMoney(c.spent)), el("td", "num", c.budget === null ? "—" : formatMoney(c.budget)),
+        el("td", "num", c.percent === null ? "—" : `${c.percent}%`))));
+      byId("rows").replaceChildren(...expenses.map((e) => el("tr", "", el("td", "nowrap", e.expenseDate),
+        el("td", "", e.category), el("td", "wide", e.description), el("td", "num", formatMoney(e.amount)))));
+      byId("empty").hidden = expenses.length > 0;
+      await document.fonts.ready;
+      window.print();
+    }
+
+    load();
+</script>
+</body>
+</html>

@@ -1,213 +1,179 @@
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Expenses and their totals. */
 public class FinanceStore {
-
-    public record Expense(Integer id, String expenseDate, String category,
-                          String description, double amount) {}
-
-    public record Budget(Integer id, String month, double amount) {}
-
-    public record BudgetSummary(String month, double budget, double spent,
-                                double remaining, boolean overspent) {}
-
-    public record CategorySummary(String category, double total, double sharePercent) {}
 
     public static final List<String> CATEGORIES = List.of(
             "Food", "Transportation", "School", "Shopping", "Entertainment", "Others"
     );
 
+    private static final int MAX_DESCRIPTION = 200;
+
+    /** expenseTime and recurring are set by the server and ignored in requests. */
+    public record Expense(Integer id, String expenseDate, String expenseTime, String category,
+                          String description, double amount, boolean recurring) {}
+
+    public record ExpenseSummary(double total, int count, String topCategory, double topPercent) {}
+
+    public record DateRange(LocalDate from, LocalDate to) {}
+
     public String validateExpense(Expense e) {
         if (e == null) return "Invalid request body.";
-        try {
-            LocalDate.parse(e.expenseDate());
-        } catch (Exception ex) {
-            return "Invalid date. Use YYYY-MM-DD.";
-        }
-        if (e.category() == null || e.category().isBlank()) return "Category is required.";
-        if (!CATEGORIES.contains(e.category())) return "Unknown category.";
-        if (e.description() == null || e.description().isBlank()) return "Description is required.";
-        return Money.validate("Amount", e.amount());
+        if (!isValidDate(e.expenseDate())) return "Invalid date. Use YYYY-MM-DD.";
+        String error = validateCategory(e.category());
+        if (error == null) error = validateText("Description", e.description());
+        if (error == null) error = Money.validate("Amount", e.amount());
+        return error;
     }
 
-    public boolean isValidMonth(String month) {
-        if (month == null || !month.matches("\\d{4}-\\d{2}")) return false;
+    public static boolean isValidDate(String date) {
         try {
-            YearMonth.parse(month);
-            return true;
+            return date != null && date.length() == 10 && LocalDate.parse(date) != null;
         } catch (Exception ex) {
             return false;
         }
     }
 
-    public void addExpense(int userId, Expense e) throws SQLException {
-        String sql = "INSERT INTO expenses (expense_date, category, description, amount, user_id) VALUES (?, ?, ?, ?, ?)";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, e.expenseDate());
-            ps.setString(2, e.category());
-            ps.setString(3, e.description().trim());
-            ps.setDouble(4, Money.round(e.amount()));
-            ps.setInt(5, userId);
-            ps.executeUpdate();
-        }
+    public static String validateCategory(String category) {
+        if (category == null || category.isBlank()) return "Category is required.";
+        return CATEGORIES.contains(category) ? null : "Unknown category.";
     }
 
-    public List<Expense> listExpenses(int userId, String category) throws SQLException {
-        boolean filterByCategory = category != null && !category.isBlank();
-        String sql = "SELECT * FROM expenses WHERE user_id = ? "
-                + (filterByCategory ? "AND category = ? " : "")
-                + "ORDER BY expense_date DESC, id DESC";
-
-        List<Expense> list = new ArrayList<>();
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, userId);
-            if (filterByCategory) {
-                ps.setString(2, category);
-            }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(new Expense(
-                            rs.getInt("id"),
-                            rs.getString("expense_date"),
-                            rs.getString("category"),
-                            rs.getString("description"),
-                            rs.getDouble("amount")));
-                }
-            }
-        }
-        return list;
+    public static String validateText(String label, String text) {
+        if (text == null || text.isBlank()) return label + " is required.";
+        return text.trim().length() > MAX_DESCRIPTION ? label + " is too long." : null;
     }
 
-    public double getTotalSpent(int userId) throws SQLException {
-        String sql = "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE user_id = ?";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Money.round(rs.getDouble(1)) : 0.0;
-            }
-        }
+    public void addExpense(int userId, Expense e, LocalTime time) throws SQLException {
+        Database.update("INSERT INTO expenses (expense_date, expense_time, category, description, amount, user_id) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
+                e.expenseDate(), time.format(DateTimeFormatter.ofPattern("HH:mm")), e.category(),
+                e.description().trim(), Money.round(e.amount()), userId);
+    }
+
+    /** Keeps the original time. Returns false if this user has no expense with that id. */
+    public boolean updateExpense(int userId, int id, Expense e) throws SQLException {
+        return Database.update("UPDATE expenses SET expense_date = ?, category = ?, description = ?, amount = ? "
+                        + "WHERE id = ? AND user_id = ?",
+                e.expenseDate(), e.category(), e.description().trim(), Money.round(e.amount()), id, userId) > 0;
     }
 
     /** Returns false if this user has no expense with that id. */
     public boolean deleteExpense(int userId, int id) throws SQLException {
-        String sql = "DELETE FROM expenses WHERE id = ? AND user_id = ?";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            ps.setInt(2, userId);
-            return ps.executeUpdate() > 0;
-        }
+        return Database.update("DELETE FROM expenses WHERE id = ? AND user_id = ?", id, userId) > 0;
     }
 
-    public BudgetSummary upsertBudget(int userId, String month, double amount) throws SQLException {
-        String sql = "INSERT INTO budgets (month, amount, user_id) VALUES (?, ?, ?) "
-                + "ON CONFLICT(user_id, month) DO UPDATE SET amount = excluded.amount";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, month);
-            ps.setDouble(2, Money.round(amount));
-            ps.setInt(3, userId);
-            ps.executeUpdate();
+    /** Newest first. Empty search text, an empty category, and a null range each match everything. */
+    public List<Expense> findExpenses(int userId, String search, String category, DateRange range)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder("SELECT * FROM expenses WHERE user_id = ?");
+        List<Object> values = new ArrayList<>(List.of(userId));
+        if (search != null && !search.isBlank()) {
+            sql.append(" AND instr(lower(description), lower(?)) > 0");
+            values.add(search.trim());
         }
-        return getBudgetSummary(userId, month);
+        if (category != null && !category.isBlank()) {
+            sql.append(" AND category = ?");
+            values.add(category);
+        }
+        if (range != null) {
+            sql.append(" AND expense_date BETWEEN ? AND ?");
+            values.add(range.from().toString());
+            values.add(range.to().toString());
+        }
+        sql.append(" ORDER BY expense_date DESC, expense_time DESC, id DESC");
+        return Database.query(sql.toString(), this::readExpense, values.toArray());
     }
 
-    public BudgetSummary getBudgetSummary(int userId, String month) throws SQLException {
-        double budgetAmount = 0.0;
-        String budgetSql = "SELECT amount FROM budgets WHERE month = ? AND user_id = ?";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(budgetSql)) {
-            ps.setString(1, month);
-            ps.setInt(2, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    budgetAmount = rs.getDouble("amount");
-                }
-            }
-        }
+    private Expense readExpense(ResultSet rs) throws SQLException {
+        int recurringId = rs.getInt("recurring_id"); // 0 when empty
+        return new Expense(rs.getInt("id"), rs.getString("expense_date"), rs.getString("expense_time"),
+                rs.getString("category"), rs.getString("description"), rs.getDouble("amount"), recurringId > 0);
+    }
 
-        double spentAmount = getMonthSpentThrough(userId, month, YearMonth.parse(month).atEndOfMonth());
-        double remaining = Money.round(budgetAmount - spentAmount);
-        return new BudgetSummary(month, budgetAmount, spentAmount, remaining, remaining < 0);
+    /** Returns null for "all dates" and for unknown names. Weeks run from Sunday to Saturday. */
+    public static DateRange namedRange(String name, LocalDate today) {
+        if (name == null) return null;
+        YearMonth month = YearMonth.from(today);
+        return switch (name) {
+            case "week" -> weekOf(today);
+            case "month" -> new DateRange(month.atDay(1), month.atEndOfMonth());
+            case "lastMonth" -> new DateRange(month.minusMonths(1).atDay(1), month.minusMonths(1).atEndOfMonth());
+            default -> null;
+        };
+    }
+
+    public static DateRange weekOf(LocalDate date) {
+        LocalDate sunday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        return new DateRange(sunday, sunday.plusDays(6));
+    }
+
+    public ExpenseSummary summarize(List<Expense> expenses) {
+        Map<String, Double> totals = new LinkedHashMap<>();
+        double total = 0;
+        for (Expense e : expenses) {
+            totals.merge(e.category(), e.amount(), Double::sum);
+            total += e.amount();
+        }
+        String top = null;
+        for (String category : totals.keySet()) {
+            if (top == null || totals.get(category) > totals.get(top)) top = category;
+        }
+        double percent = top == null ? 0 : Money.percent(totals.get(top), total);
+        return new ExpenseSummary(Money.round(total), expenses.size(), top, percent);
     }
 
     /** Total of the month's expenses dated on or before lastDate. */
-    public double getMonthSpentThrough(int userId, String month, LocalDate lastDate) throws SQLException {
-        String sql = "SELECT COALESCE(SUM(amount), 0) FROM expenses "
-                + "WHERE user_id = ? AND substr(expense_date, 1, 7) = ? AND expense_date <= ?";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, userId);
-            ps.setString(2, month);
-            ps.setString(3, lastDate.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Money.round(rs.getDouble(1)) : 0.0;
-            }
-        }
+    public double getMonthSpentThrough(int userId, YearMonth month, LocalDate lastDate) throws SQLException {
+        return Money.round(Database.query("SELECT COALESCE(SUM(amount), 0) FROM expenses "
+                        + "WHERE user_id = ? AND substr(expense_date, 1, 7) = ? AND expense_date <= ?",
+                rs -> rs.getDouble(1), userId, month.toString(), lastDate.toString()).get(0));
     }
 
-    /** Date of the latest expense on or before lastDate, in any month, or null if there is none. */
-    public LocalDate getLastExpenseDate(int userId, LocalDate lastDate) throws SQLException {
-        String sql = "SELECT MAX(expense_date) FROM expenses WHERE user_id = ? AND expense_date <= ?";
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, userId);
-            ps.setString(2, lastDate.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                String date = rs.next() ? rs.getString(1) : null;
-                return date == null ? null : LocalDate.parse(date);
-            }
-        }
+    /** The part of getMonthSpentThrough that came from recurring bills. */
+    public double getRecurringSpentThrough(int userId, YearMonth month, LocalDate lastDate) throws SQLException {
+        return Money.round(Database.query("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE user_id = ? "
+                        + "AND recurring_id IS NOT NULL AND substr(expense_date, 1, 7) = ? AND expense_date <= ?",
+                rs -> rs.getDouble(1), userId, month.toString(), lastDate.toString()).get(0));
     }
 
-    public List<CategorySummary> getCategoryBreakdown(int userId, String month) throws SQLException {
-        Map<String, Double> totalsByCategory = new HashMap<>();
-        for (String cat : CATEGORIES) {
-            totalsByCategory.put(cat, 0.0);
-        }
+    public double getMonthSpent(int userId, YearMonth month) throws SQLException {
+        return getMonthSpentThrough(userId, month, month.atEndOfMonth());
+    }
 
-        String sql = "SELECT category, COALESCE(SUM(amount), 0) AS cat_total "
-                + "FROM expenses WHERE substr(expense_date, 1, 7) = ? AND user_id = ? "
-                + "GROUP BY category";
+    /** Spending per category for the month. Every category is present, even at 0. */
+    public Map<String, Double> getCategoryTotals(int userId, YearMonth month) throws SQLException {
+        Map<String, Double> totals = new LinkedHashMap<>();
+        for (String category : CATEGORIES) totals.put(category, 0.0);
+        Database.query("SELECT category, SUM(amount) AS total FROM expenses "
+                + "WHERE user_id = ? AND substr(expense_date, 1, 7) = ? GROUP BY category", rs -> {
+            // Records from the first version may have other names
+            String category = CATEGORIES.contains(rs.getString("category")) ? rs.getString("category") : "Others";
+            return totals.merge(category, rs.getDouble("total"), Double::sum);
+        }, userId, month.toString());
+        totals.replaceAll((category, total) -> Money.round(total));
+        return totals;
+    }
 
-        double monthTotal = 0.0;
-        try (Connection con = Database.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, month);
-            ps.setInt(2, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String cat = rs.getString("category");
-                    double catTotal = rs.getDouble("cat_total");
-                    monthTotal += catTotal;
-                    if (totalsByCategory.containsKey(cat)) {
-                        totalsByCategory.put(cat, catTotal);
-                    } else {
-                        totalsByCategory.put("Others", totalsByCategory.get("Others") + catTotal);
-                    }
-                }
-            }
-        }
-
-        List<CategorySummary> result = new ArrayList<>();
-        for (String cat : CATEGORIES) {
-            double total = totalsByCategory.getOrDefault(cat, 0.0);
-            double share = (monthTotal > 0) ? (total / monthTotal) * 100.0 : 0.0;
-            double roundedTotal = Money.round(total);
-            double roundedShare = Math.round(share * 10.0) / 10.0;
-            result.add(new CategorySummary(cat, roundedTotal, roundedShare));
-        }
-        return result;
+    /** Total per day on or before lastDate, for every day that has an expense. */
+    public Map<LocalDate, Double> getDailyTotals(int userId, LocalDate lastDate) throws SQLException {
+        Map<LocalDate, Double> totals = new HashMap<>();
+        Database.query("SELECT expense_date, SUM(amount) AS total FROM expenses "
+                        + "WHERE user_id = ? AND expense_date <= ? GROUP BY expense_date",
+                rs -> totals.put(LocalDate.parse(rs.getString("expense_date")), Money.round(rs.getDouble("total"))),
+                userId, lastDate.toString());
+        return totals;
     }
 }

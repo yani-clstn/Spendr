@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spendr — Settings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body data-page="settings">
+<main class="page">
+    <div class="page-head">
+        <h1>Settings &amp; Preferences</h1>
+        <p>Manage your student profile, budget configurations, currency preferences, and notification alerts.</p>
+    </div>
+    <div class="error" id="pageError" role="alert"></div>
+    <p class="note" id="ratesNote"></p>
+
+    <div class="settings">
+        <div class="settings-column">
+            <section class="card" id="guestCard" hidden>
+                <div class="card-head" data-icon="user"><h2>Save as Account</h2></div>
+                <p>You are using Guest Mode. Create an account to keep your records and add a profile.</p>
+                <p style="margin-top: 14px;"><a class="btn btn-main" href="/signup.html">Create Account</a></p>
+            </section>
+
+            <section class="card" id="profileCard" hidden>
+                <div class="card-head" data-icon="user"><h2>Student Profile Information</h2></div>
+                <form id="profileForm" class="stack">
+                    <div class="fields">
+                        <label class="field">Full Name<input type="text" name="fullName" autocomplete="name" required /></label>
+                        <label class="field">Email Address<input type="email" name="email" autocomplete="email" required /></label>
+                    </div>
+                    <div class="fields">
+                        <label class="field">Student ID / Number<input type="text" name="studentId" maxlength="100" /></label>
+                        <label class="field">Institution / School<input type="text" name="school" maxlength="100" /></label>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="link-btn" id="changePassword">Change Password</button>
+                        <button type="submit" class="btn btn-main">Update Profile</button>
+                    </div>
+                    <div class="result" role="status"></div>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-head" data-icon="budgets"><h2>Financial &amp; Budget Preferences</h2></div>
+                <form id="preferencesForm" class="stack">
+                    <label class="field">Default Display Currency<select name="displayCurrency"></select></label>
+                    <p class="note">Changes how amounts are shown. Your records are always kept in NTD.</p>
+                    <label class="field">Default Monthly Target Budget (NTD)<input type="number" name="defaultBudget" min="0.01" step="0.01" placeholder="e.g., 8000" /></label>
+                    <p class="note">Used for each new month. It does not change a month you have already started.</p>
+                    <label class="field">Safe-to-Spend Coach Threshold<select name="alertThreshold"></select></label>
+                    <label class="switch"><input type="checkbox" name="autoReset" /><span><strong>Auto-Reset Budget Cycle</strong><span class="note">Create the new budget on the 1st of every month and copy your category budgets.</span></span></label>
+                    <div class="actions"><span></span><button type="submit" class="btn btn-main">Save Financial Preferences</button></div>
+                    <div class="result" role="status"></div>
+                </form>
+            </section>
+        </div>
+
+        <div class="settings-column">
+            <section class="card">
+                <div class="card-head" data-icon="bell"><h2>Smart Coach &amp; Notification Alerts</h2></div>
+                <form id="alertsForm" class="stack">
+                    <p class="note">Alerts appear on your Overview.</p>
+                    <label class="switch"><input type="checkbox" name="daily" /><span><strong>Daily Safe-to-Spend Reminder</strong><span class="note">Shows how much you can spend today</span></span></label>
+                    <label class="switch"><input type="checkbox" name="overspend" /><span><strong>Overspend Warning Alert</strong><span class="note">When a category reaches 80% or 90%, or your budget passes the threshold</span></span></label>
+                    <label class="switch"><input type="checkbox" name="streak" /><span><strong>No-Spend Streak Milestones</strong><span class="note">Celebrates 3-day and 5-day streaks</span></span></label>
+                    <label class="switch"><input type="checkbox" name="autoLog" /><span><strong>Auto-Log Reminders</strong><span class="note">The day before a recurring item posts</span></span></label>
+                    <label class="switch"><input type="checkbox" name="weekly" disabled /><span><strong>Weekly Summary Report</strong><span class="note">Coming later</span></span></label>
+                    <div class="actions"><span></span><button type="submit" class="btn btn-main">Save Alert Rules</button></div>
+                    <div class="result" role="status"></div>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-head" data-icon="data"><h2>Data Management &amp; Export</h2></div>
+                <div class="stack">
+                    <a class="btn" href="/api/expenses/export" download>Export Expense History (CSV / Excel)</a>
+                    <label class="field">Report month<input type="month" id="reportMonth" /></label>
+                    <button type="button" class="btn" id="report">Download Monthly Report (PDF)</button>
+                    <p class="note">In the print window, choose "Save as PDF".</p>
+                    <button type="button" class="btn btn-danger" id="reset">Reset Account Data (Delete All Records)</button>
+                    <div id="resetResult" role="status"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<dialog id="passwordDialog" aria-labelledby="passwordTitle">
+    <h2 id="passwordTitle">Change Password</h2>
+    <p class="note">Your other devices will be signed out.</p>
+    <form id="passwordForm" style="margin-top: 12px;">
+        <div class="stack">
+            <label class="field">Current Password<input type="password" name="currentPassword" autocomplete="current-password" required /></label>
+            <label class="field">New Password<input type="password" name="newPassword" autocomplete="new-password" minlength="6" placeholder="At least 6 characters" required /></label>
+        </div>
+        <div class="error" role="alert"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" id="passwordCancel">Cancel</button>
+            <button type="submit" class="btn btn-main">Change Password</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="resetDialog" aria-labelledby="resetTitle">
+    <h2 id="resetTitle">Delete all records?</h2>
+    <p>This deletes all your expenses, budgets, category budgets and recurring items. Your account, profile and preferences are kept. This cannot be undone.</p>
+    <form id="resetForm" style="margin-top: 12px;">
+        <label class="field">Type DELETE to confirm<input type="text" name="confirm" autocomplete="off" required /></label>
+        <div class="error" role="alert"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" id="resetCancel">Cancel</button>
+            <button type="submit" class="btn btn-danger">Delete All Records</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/api.js"></script>
+<script src="/layout.js"></script>
+<script src="/money.js"></script>
+<script>
+    const profileForm = byId("profileForm");
+    const preferencesForm = byId("preferencesForm");
+    const alertsForm = byId("alertsForm");
+    const passwordForm = byId("passwordForm");
+    const resetForm = byId("resetForm");
+    const ALERTS = ["daily", "overspend", "streak", "autoLog"];
+
+    for (const [code, currency] of Object.entries(CURRENCIES)) preferencesForm.displayCurrency.append(new Option(currency.name, code));
+    for (const percent of [70, 75, 80, 85, 90, 95]) {
+      preferencesForm.alertThreshold.append(new Option(`Alert when budget exceeds ${percent}% of limit`, percent));
+    }
+    byId("reportMonth").value = localDateString().slice(0, 7);
+
+    /** Saves one card and shows the result in it. Returns the saved data, or null. */
+    async function save(form, url, body, message) {
+      const result = form.querySelector(".result");
+      const button = form.querySelector("[type=submit]");
+      result.textContent = "";
+      button.disabled = true;
+      const res = await api(url, "PUT", body);
+      button.disabled = false;
+      if (redirectIfSignedOut(res)) return null;
+      result.className = `result ${res.ok ? "success" : "error"}`;
+      result.textContent = res.ok ? message : res.data.error || "Could not save.";
+      return res.ok ? res.data : null;
+    }
+
+    function showProfile(profile) {
+      profileForm.fullName.value = profile.name;
+      for (const name of ["email", "studentId", "school"]) profileForm[name].value = profile[name];
+    }
+
+    function showPreferences(p) {
+      preferencesForm.displayCurrency.value = p.displayCurrency;
+      preferencesForm.defaultBudget.value = p.defaultBudget ?? "";
+      preferencesForm.alertThreshold.value = p.alertThreshold;
+      preferencesForm.autoReset.checked = p.autoReset;
+    }
+
+    async function load(user) {
+      byId("guestCard").hidden = !user.guest;
+      byId("profileCard").hidden = user.guest;
+      const [preferences, alerts, profile] = await Promise.all([
+        api("/api/settings/preferences"), api("/api/settings/alerts"), user.guest ? null : api("/api/settings/profile")
+      ]);
+      for (const res of [preferences, alerts, profile]) {
+        if (!res) continue;
+        if (redirectIfSignedOut(res)) return;
+        if (!res.ok) {
+          showError(res, "Could not load your settings.");
+          return;
+        }
+      }
+      showPreferences(preferences.data);
+      for (const name of ALERTS) alertsForm[name].checked = alerts.data[name];
+      if (profile) showProfile(profile.data);
+    }
+
+    profileForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const saved = await save(profileForm, "/api/settings/profile", {
+        name: profileForm.fullName.value,
+        email: profileForm.email.value,
+        studentId: profileForm.studentId.value,
+        school: profileForm.school.value
+      }, "Profile updated.");
+      if (!saved) return;
+      showProfile(saved);
+      byId("studentName").textContent = saved.name;
+    });
+
+    preferencesForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const saved = await save(preferencesForm, "/api/settings/preferences", {
+        displayCurrency: preferencesForm.displayCurrency.value,
+        defaultBudget: preferencesForm.defaultBudget.value === "" ? null : parseFloat(preferencesForm.defaultBudget.value),
+        alertThreshold: Number(preferencesForm.alertThreshold.value),
+        autoReset: preferencesForm.autoReset.checked
+      }, "Preferences saved.");
+      if (saved) showPreferences(saved);
+    });
+
+    alertsForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      save(alertsForm, "/api/settings/alerts", Object.fromEntries(ALERTS.map((name) => [name, alertsForm[name].checked])), "Alert rules saved.");
+    });
+
+    byId("changePassword").addEventListener("click", () => {
+      passwordForm.reset();
+      passwordForm.querySelector(".error").textContent = "";
+      byId("passwordDialog").showModal();
+    });
+    byId("passwordCancel").addEventListener("click", () => byId("passwordDialog").close());
+    passwordForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await api("/api/settings/password", "PUT", {
+        currentPassword: passwordForm.currentPassword.value,
+        newPassword: passwordForm.newPassword.value
+      });
+      if (redirectIfSignedOut(res)) return;
+      if (!res.ok) {
+        passwordForm.querySelector(".error").textContent = res.data.error || "Could not change the password.";
+        return;
+      }
+      byId("passwordDialog").close();
+      const result = profileForm.querySelector(".result");
+      result.className = "result success";
+      result.textContent = "Password changed.";
+    });
+
+    byId("report").addEventListener("click", () => {
+      window.open(`/report.html?month=${encodeURIComponent(byId("reportMonth").value)}`, "_blank");
+    });
+
+    byId("reset").addEventListener("click", () => {
+      resetForm.reset();
+      resetForm.querySelector(".error").textContent = "";
+      byId("resetResult").textContent = "";
+      byId("resetDialog").showModal();
+    });
+    byId("resetCancel").addEventListener("click", () => byId("resetDialog").close());
+    resetForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await api("/api/settings/records", "DELETE", { confirm: resetForm.confirm.value.trim() });
+      if (redirectIfSignedOut(res)) return;
+      if (!res.ok) {
+        resetForm.querySelector(".error").textContent = res.data.error || "Could not delete your records.";
+        return;
+      }
+      byId("resetDialog").close();
+      byId("resetResult").className = "success";
+      byId("resetResult").textContent = "All records deleted.";
+    });
+
+    startPage().then((user) => {
+      if (user) load(user);
+    });
+</script>
+</body>
+</html>
