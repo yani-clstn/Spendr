@@ -74,6 +74,10 @@ public class InsightWriter {
                 days + " days in a row without spending.", List.of());
     }
 
+    public Alert autoLogReminder(String name, double amount) {
+        return new Alert("INFO", "Bill due tomorrow: " + name, "{0} will be logged automatically.", List.of(amount));
+    }
+
     public Alert dailyReminder(double safeToSpend) {
         return new Alert("INFO", "Safe to spend today", "You can spend {0} today and stay within budget.",
                 List.of(safeToSpend));

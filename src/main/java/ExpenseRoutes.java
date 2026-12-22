@@ -1,5 +1,6 @@
 import io.javalin.Javalin;
 import io.javalin.http.NotFoundResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -15,6 +16,13 @@ public class ExpenseRoutes {
             List<FinanceStore.Expense> items = store.findExpenses(userId, ctx.queryParam("q"),
                     ctx.queryParam("category"), FinanceStore.namedRange(ctx.queryParam("range"), LocalDate.now()));
             ctx.json(Map.of("items", items, "summary", store.summarize(items)));
+        });
+
+        app.get("/api/expenses/export", ctx -> {
+            int userId = Web.requireUser(ctx).id();
+            String csv = CsvWriter.write(store.findExpenses(userId, null, null, null));
+            ctx.header("Content-Disposition", "attachment; filename=\"spendr-expenses-" + LocalDate.now() + ".csv\"");
+            ctx.contentType("text/csv; charset=utf-8").result(csv.getBytes(StandardCharsets.UTF_8));
         });
 
         app.post("/api/expenses", ctx -> {

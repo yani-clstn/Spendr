@@ -7,12 +7,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Overview and Smart Coach. Both use the same calculations, so their figures always match. */
+/** Overview, Smart Coach and the monthly report. All use the same calculations, so their figures always match. */
 public class CoachRoutes {
 
     private final FinanceStore finance = new FinanceStore();
     private final BudgetStore budgets = new BudgetStore();
     private final SettingsStore settings = new SettingsStore();
+    private final RecurringStore recurring = new RecurringStore();
     private final BudgetCoach coach = new BudgetCoach();
     private final SpendingStats stats = new SpendingStats();
     private final InsightWriter insights = new InsightWriter();
@@ -28,6 +29,16 @@ public class CoachRoutes {
             Map<LocalDate, Double> daily = finance.getDailyTotals(userId, FinanceStore.weekOf(reference).to());
             result.put("week", stats.week(daily, reference));
             result.put("alerts", alerts(userId, month, today, result));
+            ctx.json(result);
+        });
+
+        app.get("/api/report", ctx -> {
+            AuthStore.UserProfile user = Web.requireUser(ctx);
+            YearMonth month = Web.readMonth(ctx);
+            Map<String, Object> result = calculate(user.id(), month, LocalDate.now());
+            result.put("name", user.name());
+            result.put("expenses", finance.findExpenses(user.id(), null, null,
+                    new FinanceStore.DateRange(month.atDay(1), month.atEndOfMonth())));
             ctx.json(result);
         });
 
@@ -75,6 +86,11 @@ public class CoachRoutes {
         InsightWriter.Alert streak = insights.streakAlert(((SpendingStats.Streak) result.get("streak")).current());
         if (rules.streak() && streak != null) {
             alerts.add(streak);
+        }
+        if (rules.autoLog()) {
+            for (RecurringStore.Item item : recurring.autoLogOn(userId, today.plusDays(1), today)) {
+                alerts.add(insights.autoLogReminder(item.name(), item.amount()));
+            }
         }
         return alerts;
     }

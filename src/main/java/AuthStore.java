@@ -20,13 +20,37 @@ public class AuthStore {
 
     public String validateSignup(SignupRequest req) {
         if (req == null) return "Invalid request body.";
-        if (req.name() == null || req.name().trim().isEmpty()) return "Name is required.";
-        if (req.email() == null || !req.email().trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+        String error = validateNameAndEmail(req.name(), req.email());
+        return error != null ? error : validatePassword(req.password());
+    }
+
+    public static String validateNameAndEmail(String name, String email) {
+        if (name == null || name.isBlank()) return "Name is required.";
+        if (email == null || !email.trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             return "Please enter a valid email address.";
         }
-        if (req.password() == null || req.password().length() < 6) {
-            return "Password must be at least 6 characters.";
+        return null;
+    }
+
+    private static String validatePassword(String password) {
+        return password == null || password.length() < 6 ? "Password must be at least 6 characters." : null;
+    }
+
+    public static String cleanEmail(String email) {
+        return email.trim().toLowerCase();
+    }
+
+    /** Returns an error message, or null when the password was changed. */
+    public String changePassword(UserProfile user, String currentPassword, String newPassword) throws Exception {
+        if (authenticate(new LoginRequest(user.email(), currentPassword, false)) == null) {
+            return "The current password is not correct.";
         }
+        String error = validatePassword(newPassword);
+        if (error != null) return error;
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        Database.update("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?",
+                hashPassword(newPassword, salt), Base64.getEncoder().encodeToString(salt), user.id());
         return null;
     }
 
@@ -36,7 +60,7 @@ public class AuthStore {
      */
     public UserProfile register(SignupRequest req, UserProfile currentUser) throws Exception {
         String cleanName = req.name().trim();
-        String cleanEmail = req.email().trim().toLowerCase();
+        String cleanEmail = cleanEmail(req.email());
 
         byte[] saltBytes = new byte[16];
         new SecureRandom().nextBytes(saltBytes);
@@ -111,7 +135,7 @@ public class AuthStore {
         if (req == null || req.email() == null || req.password() == null) {
             return null;
         }
-        String cleanEmail = req.email().trim().toLowerCase();
+        String cleanEmail = cleanEmail(req.email());
         String sql = "SELECT id, name, email, password_hash, salt FROM users WHERE email = ? AND is_guest = 0";
 
         try (Connection con = Database.getConnection();

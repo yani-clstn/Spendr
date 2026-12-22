@@ -9,6 +9,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Database.init();
         createApp().start(7070);
+        new RecurringJob().start();
     }
 
     public static Javalin createApp() {
@@ -22,6 +23,7 @@ public class Main {
         new ExpenseRoutes().add(app);
         new BudgetRoutes().add(app);
         new CoachRoutes().add(app);
+        new RecurringRoutes().add(app);
         new SettingsRoutes().add(app);
         return app;
     }

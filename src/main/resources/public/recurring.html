@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Spendr — Recurring and Fixed Expenses</title>
+    <title>Spendr — Recurring</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -11,15 +11,291 @@
 </head>
 <body data-page="recurring">
 <main class="page">
-    <div class="page-head"><h1>Recurring and Fixed Expenses</h1></div>
+    <div class="page-head">
+        <h1>Recurring and Fixed Expenses</h1>
+        <p>Manage scheduled monthly student bills, subscriptions and automatic expense logging.</p>
+    </div>
     <div class="error" id="pageError" role="alert"></div>
+    <p class="note" id="ratesNote"></p>
+
+    <div class="currency-bar" id="currencyBar"></div>
+
+    <section class="card">
+        <h2 class="card-head">Add Recurring Expense</h2>
+        <form id="addForm">
+            <div class="fields">
+                <label class="field">Name<input type="text" name="itemName" maxlength="200" placeholder="e.g., Dorm Rent" required /></label>
+                <label class="field">Category<select name="category" required></select></label>
+                <label class="field">Amount (NTD)<input type="number" name="amount" min="0.01" step="0.01" required /></label>
+                <label class="field">Frequency<select name="frequency">
+                    <option value="MONTHLY">Monthly</option><option value="WEEKLY">Weekly</option><option value="YEARLY">Yearly</option>
+                </select></label>
+                <label class="field">Due Date<span class="due"></span></label>
+                <label class="switch"><input type="checkbox" name="autoLog" checked /><span><strong>Auto-Log</strong></span></label>
+                <button type="submit" class="btn btn-main">Add Recurring</button>
+            </div>
+            <div class="error" role="alert"></div>
+        </form>
+    </section>
+
+    <div class="toolbar">
+        <input type="search" class="search" id="search" placeholder="Search names" aria-label="Search names" />
+        <select id="category" aria-label="Category"></select>
+        <select id="range" aria-label="Next due date">
+            <option value="">All dates</option>
+            <option value="week">Due in 7 days</option>
+            <option value="month">Due this month</option>
+        </select>
+        <span id="refresh"></span>
+    </div>
+
+    <div class="row-small">
+        <section class="card"><div class="label">Total Monthly Fixed Costs</div><div class="value" id="total"></div><p class="note" id="totalNote"></p></section>
+        <section class="card"><div class="label">Paid / Logged This Month</div><div class="value" id="logged"></div><p class="note" id="loggedNote"></p></section>
+        <section class="card"><div class="label">Upcoming Due Soon</div><div class="value" id="upcoming"></div><p class="note" id="upcomingNote"></p></section>
+    </div>
+
+    <section class="card">
+        <h2 class="card-head">Scheduled Expenses</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Expense Name</th><th>Due Date</th><th class="num">Amount</th><th>Auto-Log</th><th>Status</th><th class="num">Actions</th></tr>
+                </thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </div>
+        <p class="empty" id="empty" hidden></p>
+    </section>
 </main>
+
+<dialog id="editDialog" aria-labelledby="editTitle">
+    <h2 id="editTitle">Edit Recurring Expense</h2>
+    <p class="note">Expenses that were already logged stay unchanged.</p>
+    <form id="editForm">
+        <div class="stack" style="margin-top: 12px;">
+                <label class="field">Name<input type="text" name="itemName" maxlength="200" placeholder="e.g., Dorm Rent" required /></label>
+                <label class="field">Category<select name="category" required></select></label>
+                <label class="field">Amount (NTD)<input type="number" name="amount" min="0.01" step="0.01" required /></label>
+                <label class="field">Frequency<select name="frequency">
+                    <option value="MONTHLY">Monthly</option><option value="WEEKLY">Weekly</option><option value="YEARLY">Yearly</option>
+                </select></label>
+                <label class="field">Due Date<span class="due"></span></label>
+                <label class="switch"><input type="checkbox" name="autoLog" checked /><span><strong>Auto-Log</strong></span></label>
+        </div>
+        <div class="error" role="alert"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" id="editCancel">Cancel</button>
+            <button type="submit" class="btn btn-main">Save</button>
+        </div>
+    </form>
+</dialog>
 
 <script src="/api.js"></script>
 <script src="/layout.js"></script>
 <script src="/money.js"></script>
 <script>
-    startPage();
+    const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const addForm = byId("addForm");
+    const editForm = byId("editForm");
+    const editDialog = byId("editDialog");
+    let latest = null;
+    let editingId = null;
+
+    for (const form of [addForm, editForm]) {
+      fillCategories(form.category);
+      form.frequency.addEventListener("change", () => drawDueInput(form));
+      drawDueInput(form);
+    }
+    fillCategories(byId("category"), "All categories");
+
+    function ordinal(day) {
+      const ending = day % 100 >= 11 && day % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[day % 10] || "th";
+      return day + ending;
+    }
+
+    function monthName(month) {
+      return new Date(2024, month - 1, 1).toLocaleDateString("en-US", { month: "long" });
+    }
+
+    /** The Due Date field changes with the frequency. */
+    function drawDueInput(form, item) {
+      let input;
+      if (form.frequency.value === "YEARLY") {
+        input = el("input");
+        input.type = "date";
+        input.required = true;
+        // 2024 is a leap year, so February 29 can be shown
+        if (item) input.value = `2024-${String(item.dueMonth).padStart(2, "0")}-${String(item.dueDay).padStart(2, "0")}`;
+        else input.value = localDateString();
+      } else {
+        input = el("select");
+        if (form.frequency.value === "WEEKLY") {
+          WEEKDAYS.forEach((name, i) => input.append(new Option(name, i + 1)));
+        } else {
+          for (let day = 1; day <= 31; day++) input.append(new Option(`${ordinal(day)} of the month`, day));
+        }
+        if (item) input.value = item.dueDay;
+      }
+      input.name = "due";
+      form.querySelector(".due").replaceChildren(input);
+    }
+
+    function dueText(item) {
+      if (item.frequency === "WEEKLY") return `Every ${WEEKDAYS[item.dueDay - 1]}`;
+      if (item.frequency === "YEARLY") return `Every ${monthName(item.dueMonth)} ${item.dueDay}`;
+      return `${ordinal(item.dueDay)} of the month`;
+    }
+
+    async function load() {
+      const res = await api("/api/recurring");
+      if (redirectIfSignedOut(res)) return;
+      showError(res.ok ? null : res, "Could not load recurring expenses.");
+      if (!res.ok) return;
+      latest = res.data;
+      show();
+    }
+
+    function matches(item) {
+      const search = byId("search").value.trim().toLowerCase();
+      if (search && !item.name.toLowerCase().includes(search)) return false;
+      if (byId("category").value && item.category !== byId("category").value) return false;
+      if (byId("range").value === "month") return item.nextDue.slice(0, 7) === localDateString().slice(0, 7);
+      if (byId("range").value === "week") {
+        const end = new Date();
+        end.setDate(end.getDate() + 7);
+        return item.nextDue <= localDateString(end);
+      }
+      return true;
+    }
+
+    function show() {
+      if (!latest) return;
+      const s = latest.summary;
+      const bills = (count) => `${count} ${count === 1 ? "bill" : "bills"}`;
+      byId("total").replaceChildren(moneyCell(s.monthlyTotal));
+      byId("totalNote").textContent = `${s.activeItems} active recurring ${s.activeItems === 1 ? "item" : "items"}`;
+      byId("logged").replaceChildren(moneyCell(s.logged));
+      byId("loggedNote").textContent = `${bills(s.loggedCount)} logged`;
+      byId("upcoming").replaceChildren(moneyCell(s.upcoming));
+      byId("upcomingNote").textContent = `${bills(s.upcomingCount)} due before the end of the month`;
+
+      const items = latest.items.filter(matches);
+      byId("rows").replaceChildren(...items.map((item) => {
+        const toggle = el("input");
+        toggle.type = "checkbox";
+        toggle.checked = item.autoLog;
+        toggle.setAttribute("aria-label", `Auto-Log ${item.name}`);
+        toggle.addEventListener("change", () => setAutoLog(item, toggle));
+
+        const actions = el("td", "num");
+        if (item.canLogNow) {
+          const logNow = el("button", "btn", "Log now");
+          logNow.type = "button";
+          logNow.addEventListener("click", () => change(`/api/recurring/${item.id}/log`, "POST"));
+          actions.append(logNow);
+        }
+        actions.append(iconButton("edit", `Edit ${item.name}`, () => openEdit(item)),
+          iconButton("trash", `Delete ${item.name}`, () => remove(item)));
+
+        return el("tr", "",
+          el("td", "wide", item.name, el("span", "second-amount", item.category)),
+          el("td", "nowrap", dueText(item), el("span", "second-amount", `Next: ${item.nextDue}`)),
+          el("td", "num", moneyCell(item.amount)),
+          el("td", "", el("label", "switch", toggle)),
+          el("td", "", el("span", `badge ${item.status === "LOGGED" ? "badge-GREEN" : ""}`, item.status === "LOGGED" ? "Logged" : "Upcoming")),
+          actions);
+      }));
+      byId("empty").hidden = items.length > 0;
+      byId("empty").textContent = latest.items.length ? "No recurring expenses match your search." : "No recurring expenses yet. Add your first one above.";
+    }
+
+    /** Sends a change from the table, then reloads it. */
+    async function change(url, method, body) {
+      const res = await api(url, method, body);
+      if (redirectIfSignedOut(res)) return;
+      await load();
+      if (!res.ok) showError(res, "Could not save the change.");
+    }
+
+    function toRequest(item, autoLog) {
+      const { name, category, amount, frequency, dueDay, dueMonth } = item;
+      return { name, category, amount, frequency, dueDay, dueMonth, autoLog };
+    }
+
+    function setAutoLog(item, toggle) {
+      toggle.disabled = true; // the table is drawn again when the change is saved
+      change(`/api/recurring/${item.id}`, "PUT", toRequest(item, toggle.checked));
+    }
+
+    function readForm(form) {
+      const yearly = form.frequency.value === "YEARLY";
+      const [, month, day] = yearly ? form.due.value.split("-").map(Number) : [];
+      return {
+        name: form.itemName.value.trim(),
+        category: form.category.value,
+        amount: parseFloat(form.amount.value),
+        frequency: form.frequency.value,
+        dueDay: yearly ? day : Number(form.due.value),
+        dueMonth: yearly ? month : null,
+        autoLog: form.autoLog.checked
+      };
+    }
+
+    async function submit(form, url, method) {
+      const error = form.querySelector(".error");
+      const button = form.querySelector("[type=submit]");
+      error.textContent = "";
+      button.disabled = true;
+      const res = await api(url, method, readForm(form));
+      button.disabled = false;
+      if (redirectIfSignedOut(res)) return false;
+      if (!res.ok) error.textContent = res.data.error || "Could not save the recurring expense.";
+      return res.ok;
+    }
+
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!(await submit(addForm, "/api/recurring", "POST"))) return;
+      addForm.itemName.value = "";
+      addForm.amount.value = "";
+      load();
+    });
+
+    function openEdit(item) {
+      editingId = item.id;
+      editForm.querySelector(".error").textContent = "";
+      editForm.itemName.value = item.name;
+      for (const name of ["category", "amount", "frequency"]) editForm[name].value = item[name];
+      editForm.autoLog.checked = item.autoLog;
+      drawDueInput(editForm, item);
+      editDialog.showModal();
+    }
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!(await submit(editForm, `/api/recurring/${editingId}`, "PUT"))) return;
+      editDialog.close();
+      load();
+    });
+    byId("editCancel").addEventListener("click", () => editDialog.close());
+
+    async function remove(item) {
+      if (await confirmDialog("Delete this recurring expense?", `${item.name} will no longer be logged. Expenses already logged are kept.`, "Delete")) {
+        change(`/api/recurring/${item.id}`, "DELETE");
+      }
+    }
+
+    byId("search").addEventListener("input", show);
+    byId("category").addEventListener("change", show);
+    byId("range").addEventListener("change", show);
+
+    startPage().then((user) => {
+      if (!user) return;
+      byId("refresh").append(iconButton("refresh", "Refresh", load));
+      drawCurrencyBar(byId("currencyBar"), show);
+      load();
+    });
 </script>
 </body>
 </html>
