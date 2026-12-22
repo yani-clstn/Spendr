@@ -22,35 +22,35 @@ The app works as before, with tests, the new database structure and the shared l
 
 Students can manage their full expense history.
 
-- [ ] **T5 (B):** Save the time with each new expense. Add editing. Satisfies [R10](requirements.md#r10-add-an-expense), [R11](requirements.md#r11-edit-and-delete-an-expense), [R2](requirements.md#r2-real-private-data).
+- [x] **T5 (B):** Save the time with each new expense. Add editing. Satisfies [R10](requirements.md#r10-add-an-expense), [R11](requirements.md#r11-edit-and-delete-an-expense), [R2](requirements.md#r2-real-private-data).
   - Done when: Tests cover validation, keeping the original time, and refusing to edit another student's expense.
-- [ ] **T6 (B):** Add search, category and date filters, and the summary to `GET /api/expenses`. Update the current dashboard to read the new format. Satisfies [R12](requirements.md#r12-search-filter-and-summary).
+- [x] **T6 (B):** Add search, category and date filters, and the summary to `GET /api/expenses`. Update the current dashboard to read the new format. Satisfies [R12](requirements.md#r12-search-filter-and-summary).
   - Done when: Tests cover combined filters, an empty result, and Top Category.
-- [ ] **T7 (F):** Build `expenses.html`: add form, filters, summary, history table, edit, and delete with confirmation. Satisfies [R10](requirements.md#r10-add-an-expense), [R11](requirements.md#r11-edit-and-delete-an-expense), [R12](requirements.md#r12-search-filter-and-summary), [R6](requirements.md#r6-clear-errors).
+- [x] **T7 (F):** Build `expenses.html`: add form, filters, summary, history table, edit, and delete with confirmation. Satisfies [R10](requirements.md#r10-add-an-expense), [R11](requirements.md#r11-edit-and-delete-an-expense), [R12](requirements.md#r12-search-filter-and-summary), [R6](requirements.md#r6-clear-errors).
   - Done when: Figures update after every change, and cancelling a delete changes nothing.
 
 ## Phase 3: Budgets
 
 Students can plan by month and by category.
 
-- [ ] **T8 (B):** Create `BudgetStore` with the monthly limit and category budgets. Satisfies [R13](requirements.md#r13-monthly-limit), [R14](requirements.md#r14-category-budgets), [R2](requirements.md#r2-real-private-data).
+- [x] **T8 (B):** Create `BudgetStore` with the monthly limit and category budgets. Satisfies [R13](requirements.md#r13-monthly-limit), [R14](requirements.md#r14-category-budgets), [R2](requirements.md#r2-real-private-data).
   - Done when: Tests cover a total above, equal to and below the limit, and lowering the limit too far.
-- [ ] **T9 (B):** Create `SettingsStore` with preferences, then add new-month setup. Satisfies [R15](requirements.md#r15-new-month), [R27](requirements.md#r27-financial-preferences).
+- [x] **T9 (B):** Create `SettingsStore` with preferences, then add new-month setup. Satisfies [R15](requirements.md#r15-new-month), [R27](requirements.md#r27-financial-preferences).
   - Done when: Tests cover Auto-Reset on and off, no default target, copied budgets that do not fit, and two requests at once.
-- [ ] **T10 (F):** Build `budgets.html`: limit form, four figures, donut, category rows and the category budget editor. Satisfies [R13](requirements.md#r13-monthly-limit), [R14](requirements.md#r14-category-budgets), [R15](requirements.md#r15-new-month).
+- [x] **T10 (F):** Build `budgets.html`: limit form, four figures, donut, category rows and the category budget editor. Satisfies [R13](requirements.md#r13-monthly-limit), [R14](requirements.md#r14-category-budgets), [R15](requirements.md#r15-new-month).
   - Done when: Bars change colour at 80% and 90%, Unallocated is right, and the new-month notice appears.
 
 ## Phase 4: Smart Coach and Overview
 
 The main calculations and the landing page are finished.
 
-- [ ] **T11 (B):** Add pacing to `BudgetCoach`. Create `SpendingStats` for velocity, streaks, weekday peak and weekly trend. Satisfies [R8](requirements.md#r8-weekly-expense-trend), [R16](requirements.md#r16-safe-to-spend), [R17](requirements.md#r17-month-end-forecast), [R18](requirements.md#r18-spending-velocity), [R19](requirements.md#r19-no-spend-streak), [R20](requirements.md#r20-weekly-peak).
+- [x] **T11 (B):** Add pacing to `BudgetCoach`. Create `SpendingStats` for velocity, streaks, weekday peak and weekly trend. Satisfies [R8](requirements.md#r8-weekly-expense-trend), [R16](requirements.md#r16-safe-to-spend), [R17](requirements.md#r17-month-end-forecast), [R18](requirements.md#r18-spending-velocity), [R19](requirements.md#r19-no-spend-streak), [R20](requirements.md#r20-weekly-peak).
   - Done when: Fixed-date tests cover month ends, later-dated expenses and too little data.
-- [ ] **T12 (B):** Create `InsightWriter` for tips and alerts. Add `/api/coach` and `/api/overview`. Satisfies [R7](requirements.md#r7-budget-cards), [R9](requirements.md#r9-smart-coach-alerts), [R21](requirements.md#r21-category-insights).
+- [x] **T12 (B):** Create `InsightWriter` for tips and alerts. Add `/api/coach` and `/api/overview`. Satisfies [R7](requirements.md#r7-budget-cards), [R9](requirements.md#r9-smart-coach-alerts), [R21](requirements.md#r21-category-insights).
   - Done when: Tests cover each tip type, 80%, 90%, and disabled alerts. Both endpoints give the same forecast.
-- [ ] **T13 (F):** Build `coach.html`. Satisfies [R16](requirements.md#r16-safe-to-spend), [R17](requirements.md#r17-month-end-forecast), [R18](requirements.md#r18-spending-velocity), [R19](requirements.md#r19-no-spend-streak), [R20](requirements.md#r20-weekly-peak), [R21](requirements.md#r21-category-insights).
+- [x] **T13 (F):** Build `coach.html`. Satisfies [R16](requirements.md#r16-safe-to-spend), [R17](requirements.md#r17-month-end-forecast), [R18](requirements.md#r18-spending-velocity), [R19](requirements.md#r19-no-spend-streak), [R20](requirements.md#r20-weekly-peak), [R21](requirements.md#r21-category-insights).
   - Done when: Every card has a sensible empty state, and each category opens to show its tip.
-- [ ] **T14 (F):** Build the new Overview in `index.html`, with the month selector and the SVG weekly graph. Remove the old dashboard code, `/api/dashboard` and `/api/total`. Satisfies [R7](requirements.md#r7-budget-cards), [R8](requirements.md#r8-weekly-expense-trend), [R9](requirements.md#r9-smart-coach-alerts).
+- [x] **T14 (F):** Build the new Overview in `index.html`, with the month selector and the SVG weekly graph. Remove the old dashboard code, `/api/dashboard` and `/api/total`. Satisfies [R7](requirements.md#r7-budget-cards), [R8](requirements.md#r8-weekly-expense-trend), [R9](requirements.md#r9-smart-coach-alerts).
   - Done when: The graph works by mouse, touch and keyboard, and a month without a budget shows the prompt.
 
 ## Phase 5: Recurring

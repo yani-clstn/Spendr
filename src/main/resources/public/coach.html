@@ -11,14 +11,128 @@
 </head>
 <body data-page="coach">
 <main class="page">
-    <div class="page-head"><h1>Smart Budget Coach</h1></div>
+    <div class="page-head">
+        <h1>Smart Budget Coach</h1>
+        <p>Your spending pace this month, and what to do about it.</p>
+    </div>
     <div class="error" id="pageError" role="alert"></div>
+    <p class="note" id="ratesNote"></p>
+
+    <div class="row">
+        <section class="card">
+            <div class="card-head" data-icon="coins"><h2>Safe to Spend Daily Budget</h2></div>
+            <div class="value" id="safe"></div>
+            <p class="note" id="safeNote"></p>
+        </section>
+        <section class="card">
+            <div class="card-head" data-icon="trend"><h2>Month-End Spending Forecast</h2><span id="forecastBadge"></span></div>
+            <div class="value" id="forecast"></div>
+            <p class="note" id="forecastLimit"></p>
+            <div id="forecastBar"></div>
+            <p class="note" id="forecastNote"></p>
+        </section>
+    </div>
+
+    <div class="row-small">
+        <section class="card">
+            <div class="card-head" data-icon="refresh"><h2>Spending Velocity</h2></div>
+            <div class="value" id="velocity"></div>
+            <p class="note">Average spend per day this month</p>
+            <p class="note" id="velocitySafe"></p>
+            <p class="note" id="velocityNote"></p>
+        </section>
+        <section class="card">
+            <div class="card-head" data-icon="flame"><h2>No-Spend Streak</h2></div>
+            <div class="value" id="streak"></div>
+            <p class="note" id="best"></p>
+            <p class="note" id="streakNote"></p>
+        </section>
+        <section class="card">
+            <div class="card-head" data-icon="calendar"><h2>Weekly Peak Spending</h2></div>
+            <div class="value" id="peak"></div>
+            <p class="note" id="peakNote"></p>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="card-head" data-icon="coach"><h2>Tailored Student Financial Insights</h2></div>
+        <div id="tips"></div>
+    </section>
 </main>
 
 <script src="/api.js"></script>
 <script src="/layout.js"></script>
+<script src="/money.js"></script>
 <script>
-    startPage();
+    const days = (count) => `${count} ${count === 1 ? "day" : "days"}`;
+
+    function budgetPrompt(id) {
+      const link = el("a", "", "Set a monthly budget");
+      link.href = "/budgets.html";
+      byId(id).replaceChildren(link, " to see this.");
+    }
+
+    async function load() {
+      const res = await api(`/api/coach?month=${localDateString().slice(0, 7)}`);
+      if (redirectIfSignedOut(res)) return;
+      if (res.ok) show(res.data);
+      else showError(res, "Could not load Smart Coach.");
+    }
+
+    function show({ budget, coach, streak, velocity, peak, tips }) {
+      const hasBudget = budget.budget > 0;
+      const monthName = monthTitle(budget.month).split(" ")[0];
+
+      byId("safe").textContent = hasBudget ? `${formatMoney(coach.safeToSpendDaily)} / day` : "—";
+      byId("forecast").textContent = hasBudget ? `${formatMoney(coach.projectedMonthEnd)} projected` : "—";
+      if (hasBudget) {
+        byId("safeNote").textContent = budget.remaining > 0
+          ? `${formatMoney(budget.remaining)} / ${days(budget.daysRemaining)} left in ${monthName} = ${formatMoney(coach.safeToSpendDaily)} / day`
+          : `Nothing left to spend. You are ${formatMoney(-budget.remaining)} over your limit.`;
+        byId("forecastLimit").textContent = `vs ${formatMoney(budget.budget)} budget limit`;
+        const level = { RED: "HIGH", YELLOW: "WARN" }[coach.forecastStatus] || "OK";
+        byId("forecastBar").replaceChildren(progressBar(coach.forecastPercent, level, "Forecast compared with the budget"));
+        byId("forecastNote").textContent = pacingText(coach.pacingPercent);
+        setBadge("forecastBadge", { GREEN: "Green", YELLOW: "Yellow", RED: "Red" }[coach.forecastStatus], coach.forecastStatus);
+        byId("velocitySafe").textContent = `Safe to spend: ${formatMoney(coach.safeToSpendDaily)} / day`;
+      } else {
+        budgetPrompt("safeNote");
+        budgetPrompt("forecastNote");
+      }
+
+      byId("velocity").textContent = `${formatMoney(coach.averageDaily)} / day`;
+      byId("velocityNote").textContent = {
+        FASTER: `Your spending has sped up: ${formatMoney(velocity.last7Days)} in the past 7 days, up from ${formatMoney(velocity.previous7Days)}.`,
+        SLOWER: `Your spending has slowed down: ${formatMoney(velocity.last7Days)} in the past 7 days, down from ${formatMoney(velocity.previous7Days)}.`,
+        SAME: "Your spending is the same as the 7 days before.",
+        NOT_ENOUGH_DATA: "Not enough data yet. This needs 14 days of expenses."
+      }[velocity.trend];
+
+      byId("streak").textContent = days(streak.current);
+      byId("best").textContent = `Personal best: ${days(streak.best)}`;
+      byId("streakNote").textContent = streak.best === 0 ? "A day without spending starts a streak."
+        : streak.toTie === 0 ? "This is your best streak so far."
+        : `${days(streak.toTie)} to tie, ${days(streak.toBeat)} to beat it.`;
+
+      byId("peak").textContent = peak ? `${peak.weekday}s` : "—";
+      byId("peakNote").textContent = peak
+        ? `Average ${formatMoney(peak.average)}. Over the last 8 weeks you spent the most on ${peak.weekday}s, so plan for them.`
+        : "Not enough data yet. This needs 14 days of expenses.";
+
+      const labels = {
+        NO_SPENDING: ["No spending", ""], NO_BUDGET: ["No budget", ""], ON_TRACK: ["On track", "badge-GREEN"],
+        NEAR: ["Near limit", "badge-YELLOW"], OVER: ["Over budget", "badge-RED"]
+      };
+      byId("tips").replaceChildren(...tips.map((tip) => {
+        const [label, colour] = labels[tip.status];
+        return el("details", "tip", el("summary", "", tip.category, el("span", `badge ${colour}`, label)),
+          el("p", "", fillAmounts(tip.text, tip.amounts)));
+      }));
+    }
+
+    startPage().then((user) => {
+      if (user) load();
+    });
 </script>
 </body>
 </html>
